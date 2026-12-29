@@ -183,8 +183,8 @@ const AdminLogsPage: React.FC = () => {
                   </td>
                   <td><RoleBadge role={log.actorRole || 'system'} /></td>
                   <td>
-                    <span className="font-mono text-xs font-semibold text-accent-primary bg-blue-50/50 px-2 py-1 rounded inline-block mt-1.5 border border-blue-100">
-                      {log.action}
+                    <span className="font-mono text-xs font-semibold text-accent-primary bg-blue-50/50 px-2 py-1 rounded inline-block mt-1.5 border border-blue-100" title={log.action}>
+                      {ACTION_LABELS[log.action] || log.action}
                     </span>
                   </td>
                   <td className="font-mono text-text-secondary text-xs break-all">{log.passId || '—'}</td>

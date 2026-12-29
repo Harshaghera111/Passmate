@@ -526,6 +526,7 @@ async function ensureDemoSeed(adminDb) {
  */
 async function cleanupDemoExtras(adminDb) {
   const seedIds = new Set(SEED_PASS_IDS);
+  const removedPassIds = new Set();
   const studentIds = [DEMO_ROLES.student.uid, ...EXTRA_STUDENTS.map((s) => s.uid)];
   for (const studentId of studentIds) {
     const snap = await adminDb.collection('passes').where('studentId', '==', studentId).get();
@@ -533,23 +534,32 @@ async function cleanupDemoExtras(adminDb) {
     if (extras.length === 0) continue;
     const batch = adminDb.batch();
     for (const d of extras) {
+      removedPassIds.add(d.id);
       batch.delete(d.ref);
       batch.delete(adminDb.collection('pass_secrets').doc(d.id));
     }
     await batch.commit();
   }
 
+  // Remove every non-seed audit log produced by demo activity:
+  //  - actions by demo accounts (student / warden / guard / admin / parent)
+  //  - parent magic-link decisions (the backend writes actorId "parent")
+  //  - any log pointing at a seeded demo pass or a session pass we just deleted
   const seedLogIds = new Set(SEED_LOG_IDS);
-  const actorIds = [
+  const actorIds = new Set([
     ...Object.values(DEMO_ROLES).map((spec) => spec.uid),
     ...EXTRA_STUDENTS.map((s) => s.uid),
-  ];
-  for (const actorId of actorIds) {
-    const snap = await adminDb.collection('audit_logs').where('actorId', '==', actorId).get();
-    const extras = snap.docs.filter((d) => !seedLogIds.has(d.id));
-    if (extras.length === 0) continue;
+    'parent',
+  ]);
+  const logSnap = await adminDb.collection('audit_logs').get();
+  const extraLogs = logSnap.docs.filter((d) => {
+    if (seedLogIds.has(d.id)) return false;
+    const log = d.data() || {};
+    return actorIds.has(log.actorId) || seedIds.has(log.passId) || removedPassIds.has(log.passId);
+  });
+  if (extraLogs.length > 0) {
     const batch = adminDb.batch();
-    for (const d of extras) batch.delete(d.ref);
+    for (const d of extraLogs) batch.delete(d.ref);
     await batch.commit();
   }
 

@@ -399,7 +399,12 @@ router.patch('/:id/parent-approve', async (req, res) => {
         }
 
         transaction.update(passRef, updateData);
-        return { success: true, studentId: passData.studentId, hostelId: passData.hostel ?? null };
+        return {
+          success: true,
+          studentId: passData.studentId,
+          studentName: passData.studentName ?? null,
+          hostelId: passData.hostel ?? null,
+        };
       });
 
       if (txResult) {
@@ -411,8 +416,10 @@ router.patch('/:id/parent-approve', async (req, res) => {
             action: isApprove ? 'parent_approved' : 'parent_rejected',
             passId: id,
             actorId: 'parent',
+            actorName: 'Parent / Guardian',
             actorRole: 'parent',
             hostelId: txResult.hostelId,
+            studentName: txResult.studentName,
             timestamp: new Date(),
             meta: { note: note || null },
           });
