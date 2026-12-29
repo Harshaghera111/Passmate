@@ -57,6 +57,7 @@ export const DEMO_PHONES = [
   '9845001234', // Seed Warden (+919845001234)
   '9900012345', // Seed Guard (+919900012345)
   '9000000001', // Seed Admin (+919000000001)
+  '9000000002', // Seed Parent (+919000000002)
 ];
 
 /** Check if a given phone number is an authorized demo account */
