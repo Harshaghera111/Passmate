@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "PassMate serverless API dependencies for Vercel",
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "jose": "4.15.4"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
