@@ -137,5 +137,6 @@ app.use((err, _req, res, _next) => {
 
 export default async function handler(req, res) {
   await ensureInitialized();
+  app.locals.sqlAvailable = sqlAvailable;
   return app(req, res);
 }

@@ -277,10 +277,17 @@ router.get('/parent/:id', async (req, res) => {
     }
 
     // 3. Fallback to SQL database ONLY when Firestore document genuinely does not exist (legacy records)
-    const pass = await db('gate_passes').where({ id: req.params.id, parent_token: token }).first();
-    if (!pass) return res.status(404).json({ error: 'Pass not found or invalid token' });
-
-    res.json(await enrichPass(pass));
+    if (req.app.locals?.sqlAvailable === false) {
+      return res.status(404).json({ error: 'Pass not found or invalid token' });
+    }
+    try {
+      const pass = await db('gate_passes').where({ id: req.params.id, parent_token: token }).first();
+      if (!pass) return res.status(404).json({ error: 'Pass not found or invalid token' });
+      return res.json(await enrichPass(pass));
+    } catch (sqlErr) {
+      console.warn('[SQL] GET /parent/:id legacy fallback unavailable:', sqlErr.message);
+      return res.status(404).json({ error: 'Pass not found or invalid token' });
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -413,19 +420,21 @@ router.patch('/:id/parent-approve', async (req, res) => {
           console.warn('[audit] Failed to write audit log from backend:', auditErr.message);
         }
 
-        // Optional SQL sync if pass exists in SQL table
-        try {
-          const sqlPass = await db('gate_passes').where('id', id).first();
-          if (sqlPass) {
-            const now = new Date().toISOString();
-            await db('gate_passes').where('id', id).update({
-              parent_status: isApprove ? 'approved' : 'rejected',
-              parent_approved_at: now,
-              status: isApprove ? sqlPass.status : 'rejected',
-              updated_at: now,
-            });
-          }
-        } catch (_) {}
+        // Optional SQL sync if pass exists in SQL table (skipped when SQL is known to be unavailable)
+        if (req.app.locals?.sqlAvailable !== false) {
+          try {
+            const sqlPass = await db('gate_passes').where('id', id).first();
+            if (sqlPass) {
+              const now = new Date().toISOString();
+              await db('gate_passes').where('id', id).update({
+                parent_status: isApprove ? 'approved' : 'rejected',
+                parent_approved_at: now,
+                status: isApprove ? sqlPass.status : 'rejected',
+                updated_at: now,
+              });
+            }
+          } catch (_) {}
+        }
 
         return res.json({
           success: true,
@@ -444,18 +453,26 @@ router.patch('/:id/parent-approve', async (req, res) => {
 
     // 3. Fallback to SQL database ONLY if pass genuinely did not exist in Firestore (legacy records)
     if (!handledByFirestore) {
-      const pass = await db('gate_passes').where({ id: req.params.id, parent_token: token }).first();
-      if (!pass) return res.status(404).json({ error: 'Pass not found or invalid token' });
-      if (pass.parent_status !== 'pending') return res.status(409).json({ error: 'Already responded to' });
+      if (req.app.locals?.sqlAvailable === false) {
+        return res.status(404).json({ error: 'Pass not found or invalid token' });
+      }
+      try {
+        const pass = await db('gate_passes').where({ id: req.params.id, parent_token: token }).first();
+        if (!pass) return res.status(404).json({ error: 'Pass not found or invalid token' });
+        if (pass.parent_status !== 'pending') return res.status(409).json({ error: 'Already responded to' });
 
-      const now = new Date().toISOString();
-      const updates = { parent_status: isApprove ? 'approved' : 'rejected', parent_approved_at: now, updated_at: now };
-      if (!isApprove) { updates.status = 'rejected'; updates.warden_note = note || 'Rejected by parent'; }
+        const now = new Date().toISOString();
+        const updates = { parent_status: isApprove ? 'approved' : 'rejected', parent_approved_at: now, updated_at: now };
+        if (!isApprove) { updates.status = 'rejected'; updates.warden_note = note || 'Rejected by parent'; }
 
-      await db('gate_passes').where('id', pass.id).update(updates);
-      await log(null, 'Parent', 'parent', `PARENT_${action.toUpperCase()}`, pass.id, 'gate_pass', req.ip);
+        await db('gate_passes').where('id', pass.id).update(updates);
+        await log(null, 'Parent', 'parent', `PARENT_${action.toUpperCase()}`, pass.id, 'gate_pass', req.ip);
 
-      return res.json({ success: true, message: `Pass ${isApprove ? 'approved' : 'rejected'} by parent` });
+        return res.json({ success: true, message: `Pass ${isApprove ? 'approved' : 'rejected'} by parent` });
+      } catch (sqlErr) {
+        console.warn('[SQL] PATCH /parent-approve legacy fallback unavailable:', sqlErr.message);
+        return res.status(404).json({ error: 'Pass not found or invalid token' });
+      }
     }
   } catch (err) {
     res.status(500).json({ error: err.message });

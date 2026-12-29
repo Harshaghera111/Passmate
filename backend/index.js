@@ -60,6 +60,7 @@ async function start() {
   try {
     await setupSchema();
     await seed();
+    app.locals.sqlAvailable = true;
     app.listen(PORT, () => {
       console.log(`\n🚀 PassMate API → http://localhost:${PORT}`);
       console.log(`   Health: http://localhost:${PORT}/health`);
