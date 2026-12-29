@@ -115,19 +115,29 @@ let recaptchaVerifier: RecaptchaVerifier | null = null;
  */
 export function initRecaptcha(containerId: string): void {
   cleanupRecaptcha();
-  recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
-    size: 'invisible',
-    callback: () => {
-      // reCAPTCHA solved — sendOtp will proceed
-    },
-    'expired-callback': () => {
-      cleanupRecaptcha();
-    },
-  });
-  // Render eagerly so it's ready when the user clicks Send OTP
-  recaptchaVerifier.render().catch(() => {
-    // May fail in SSR/jsdom — safe to ignore
-  });
+  // Never throw into a React effect: if the anchor element isn't mounted yet
+  // (e.g. the OTP form is collapsed), the caller re-runs init when it appears.
+  if (typeof document === 'undefined' || !document.getElementById(containerId)) {
+    return;
+  }
+  try {
+    recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
+      size: 'invisible',
+      callback: () => {
+        // reCAPTCHA solved — sendOtp will proceed
+      },
+      'expired-callback': () => {
+        cleanupRecaptcha();
+      },
+    });
+    // Render eagerly so it's ready when the user clicks Send OTP
+    recaptchaVerifier.render().catch(() => {
+      // May fail in SSR/jsdom — safe to ignore
+    });
+  } catch (err) {
+    console.warn('[auth] reCAPTCHA init skipped:', err);
+    recaptchaVerifier = null;
+  }
 }
 
 /**

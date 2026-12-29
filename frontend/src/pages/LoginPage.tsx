@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ShieldCheck, QrCode, AlertCircle, Phone, KeyRound, ChevronLeft, ChevronRight,
@@ -93,7 +93,6 @@ const LoginPage: React.FC = () => {
   const [resettingDemo, setResettingDemo] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const {
@@ -123,12 +122,15 @@ const LoginPage: React.FC = () => {
     }
   }, [isAuthenticated, user, navigate]);
 
-  // ── Initialize reCAPTCHA on mount, cleanup on unmount ──────────────────────
+  // ── Initialize reCAPTCHA only while the OTP form is open ───────────────────
+  // The reCAPTCHA anchor element only exists when the OTP form is expanded.
+  // Initializing it before that throws auth/argument-error and crashes the
+  // whole page, so tie setup to the form's visibility.
   useEffect(() => {
+    if (!showOtpForm) return;
     setupRecaptcha(RECAPTCHA_ID);
     return () => teardownRecaptcha();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [showOtpForm, setupRecaptcha, teardownRecaptcha]);
 
   // Re-initialize reCAPTCHA when going back to phone step
   // (reCAPTCHA is consumed after each sendOtp call)
@@ -386,6 +388,10 @@ const LoginPage: React.FC = () => {
             {showOtpForm && (
               <div className="px-4 pb-5 pt-1 border-t border-border space-y-4">
 
+                {/* Invisible reCAPTCHA anchor — always mounted while the OTP
+                    form is open so it survives phone → OTP → change-number. */}
+                <div id={RECAPTCHA_ID} />
+
                 {/* Role selector — disabled once OTP is sent */}
                 <div className="pt-3 flex flex-wrap gap-2">
                   {(Object.entries(ROLE_LABELS) as [UserRole, string][]).map(([r, label]) => (
@@ -459,9 +465,6 @@ const LoginPage: React.FC = () => {
                           : 'We will send a 6-digit verification code via SMS.'}
                       </p>
                     </div>
-
-                    {/* Invisible reCAPTCHA anchor — must be in DOM before sendOtp */}
-                    <div id={RECAPTCHA_ID} ref={recaptchaContainerRef} />
 
                     <button
                       type="submit"
