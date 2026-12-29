@@ -4,6 +4,15 @@ import toast from 'react-hot-toast';
 import { X, Zap, ScanLine, ArrowRight, Hash, CameraOff, AlertTriangle, Loader } from 'lucide-react';
 import { getPass } from '../../services/passService';
 import { parsePassQrPayload } from '../../utils/passUtils';
+import { useAuthStore } from '../../store/authStore';
+
+// Seeded demo passes the guard can open directly (no camera / QR needed).
+const DEMO_SCAN_PASSES = [
+  { id: 'demo-pass-approved', label: 'Aarav · Ready to exit', dot: 'bg-emerald-400' },
+  { id: 'demo-pass-active',   label: 'Priya · Out (mark entry)', dot: 'bg-blue-400' },
+  { id: 'demo-pass-late',     label: 'Aarav · Overdue return', dot: 'bg-amber-400' },
+  { id: 'demo-pass-pending',  label: 'Harsh · Not approved', dot: 'bg-red-400' },
+];
 
 type CameraState = 'starting' | 'scanning' | 'no-camera' | 'unsupported' | 'denied';
 
@@ -20,6 +29,8 @@ declare global {
 
 const GuardScannerPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isDemoUser = user?.isDemo === true || !!user?.uid?.startsWith('demo-');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
@@ -309,6 +320,26 @@ const GuardScannerPage: React.FC = () => {
             }
           </button>
         </form>
+
+        {/* Demo passes — quick-tap shortcuts so the guard POV works without a camera */}
+        {isDemoUser && (
+          <div className="mt-4">
+            <p className="text-white/50 text-xs font-bold uppercase tracking-wider mb-2">Demo Passes — Tap To Verify</p>
+            <div className="flex flex-wrap gap-2">
+              {DEMO_SCAN_PASSES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(`/guard/verify/${item.id}`)}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white/90 hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  <span className={`w-2 h-2 rounded-full ${item.dot}`} />
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
     </div>

@@ -19,7 +19,10 @@ service cloud.firestore {
      */
     function isDemoCaller() {
       return isSignedIn() && (
-        request.auth.token.phone_number in [
+        // One-click demo login (custom token minted by the backend with Admin SDK)
+        request.auth.token.get('demo', false) == true ||
+        // Demo phone numbers (OTP login)
+        request.auth.token.get('phone_number', '') in [
           '+917620981982',  // Primary demo test phone
           '+919845012345',  // Seed Student
           '+919845001234',  // Seed Warden

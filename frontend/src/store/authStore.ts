@@ -5,7 +5,7 @@ import type { ConfirmationResult } from 'firebase/auth';
 import {
   initRecaptcha, cleanupRecaptcha,
   sendOTP, verifyOTP, logoutUser,
-  onAuthChange, fetchUserProfile, saveUserProfile,
+  onAuthChange, fetchUserProfile, saveUserProfile, signInDemo,
   type AppUser, type UserRole,
 } from '../services/authService';
 
@@ -20,10 +20,15 @@ interface AuthState {
   otpSent: boolean;
   otpLoading: boolean;
 
+  // One-click demo login state
+  demoLoading: boolean;
+  demoRoleLoading: UserRole | null;
+
   // Actions
   setupRecaptcha: (containerId: string) => void;
   teardownRecaptcha: () => void;
   resetOtpState: () => void;
+  demoLogin: (role: UserRole) => Promise<boolean>;
   sendOtpCode: (phone: string, role: UserRole) => Promise<boolean>;
   confirmOtpCode: (code: string, role: UserRole, extra?: { name?: string; usn?: string; room?: string; hostel?: string }) => Promise<boolean>;
   completeProfile: (data: { name: string; room: string; hostel?: string; usn?: string; parentEmail?: string; parentPhone?: string }) => Promise<boolean>;
@@ -43,9 +48,37 @@ export const useAuthStore = create<AuthState>()(
       confirmationResult: null,
       otpSent: false,
       otpLoading: false,
+      demoLoading: false,
+      demoRoleLoading: null,
 
       clearError: () => set({ error: null }),
       setUser: (user) => set({ user, isAuthenticated: !!user }),
+
+      demoLogin: async (role: UserRole) => {
+        set({ demoLoading: true, demoRoleLoading: role, error: null });
+        try {
+          const user = await signInDemo(role);
+          set({
+            user,
+            isAuthenticated: true,
+            authLoading: false,
+            demoLoading: false,
+            demoRoleLoading: null,
+            otpLoading: false,
+            otpSent: false,
+            confirmationResult: null,
+            error: null,
+          });
+          return true;
+        } catch (err: any) {
+          set({
+            demoLoading: false,
+            demoRoleLoading: null,
+            error: err?.message || 'Demo login failed. Please try again.',
+          });
+          return false;
+        }
+      },
 
       setupRecaptcha: (containerId: string) => {
         initRecaptcha(containerId);
@@ -97,7 +130,10 @@ export const useAuthStore = create<AuthState>()(
 
       logout: async () => {
         await logoutUser();
-        set({ user: null, isAuthenticated: false, otpSent: false, confirmationResult: null, error: null });
+        set({
+          user: null, isAuthenticated: false, otpSent: false, confirmationResult: null, error: null,
+          demoLoading: false, demoRoleLoading: null,
+        });
       },
 
       completeProfile: async (data) => {

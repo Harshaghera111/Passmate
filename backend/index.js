@@ -9,6 +9,7 @@ import authRoutes from './routes/auth.js';
 import passRoutes from './routes/passes.js';
 import userRoutes from './routes/users.js';
 import adminRoutes from './routes/admin.js';
+import demoRoutes from './routes/demo.js';
 
 export const app = express();
 const PORT = process.env.PORT || 3001;
@@ -42,6 +43,7 @@ app.use((req, _res, next) => {
   next();
 });
 
+app.use('/api/demo', demoRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/passes', passRoutes);
 app.use('/api/users', userRoutes);

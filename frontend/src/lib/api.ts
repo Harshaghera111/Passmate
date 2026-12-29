@@ -96,6 +96,47 @@ export const authApi = {
   me: () => request<AuthUser>('/auth/me'),
 };
 
+// ─── Demo (one-click login, no OTP) ──────────────────────────────────────────
+
+export type DemoRole = 'student' | 'parent' | 'warden' | 'guard' | 'admin';
+
+export interface DemoLoginResponse {
+  success: boolean;
+  role: DemoRole;
+  uid: string;
+  name: string;
+  customToken: string;
+}
+
+export interface DemoParentRequest {
+  id: string;
+  studentName: string;
+  usn: string;
+  room: string;
+  reason: string;
+  reasonDetail: string;
+  destination?: string;
+  outTime: string | null;
+  expectedReturn: string | null;
+  status: string;
+  parentApproved: boolean | null;
+  parentNote?: string | null;
+  awaitingParent: boolean;
+  approvalPath: string | null;
+  createdAt: string | null;
+}
+
+export const demoApi = {
+  login: (role: DemoRole) =>
+    request<DemoLoginResponse>('/demo/login', { method: 'POST', body: JSON.stringify({ role }) }),
+
+  parentRequests: () =>
+    request<{ success: boolean; requests: DemoParentRequest[] }>('/demo/parent-requests'),
+
+  reset: () =>
+    request<{ success: boolean; message: string }>('/demo/reset', { method: 'POST' }),
+};
+
 // ─── Pass types ─────────────────────────────────────────────────────────────
 
 export interface GatePass {

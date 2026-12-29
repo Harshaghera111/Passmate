@@ -12,6 +12,7 @@ import authRoutes from './_backend/routes/auth.js';
 import passRoutes from './_backend/routes/passes.js';
 import userRoutes from './_backend/routes/users.js';
 import adminRoutes from './_backend/routes/admin.js';
+import demoRoutes from './_backend/routes/demo.js';
 
 const app = express();
 
@@ -100,6 +101,9 @@ const passSqlGuard = (req, res, next) => {
   }
   next();
 };
+
+// One-click demo login — no OTP/SMS and no SQL dependency (Firestore + Admin Auth only)
+app.use('/api/demo', demoRoutes);
 
 app.use('/api/auth',  requireSql, authRoutes);
 app.use('/api/passes', passSqlGuard, passRoutes);

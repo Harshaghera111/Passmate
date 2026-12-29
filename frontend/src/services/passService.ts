@@ -268,13 +268,17 @@ export async function listPasses(opts?: {
   hostel?: string;
 }): Promise<GatePass[]> {
   try {
-    const constraints: QueryConstraint[] = [orderBy('createdAt', 'desc')];
-    if (opts?.studentId) constraints.unshift(where('studentId', '==', opts.studentId));
-    if (opts?.status)    constraints.unshift(where('status',    '==', opts.status));
-    if (opts?.hostel)    constraints.unshift(where('hostel',    '==', opts.hostel));
+    // Filter with equality clauses only and sort client-side so Firestore never
+    // needs a composite index for (filter + orderBy createdAt) combinations.
+    const constraints: QueryConstraint[] = [];
+    if (opts?.studentId) constraints.push(where('studentId', '==', opts.studentId));
+    if (opts?.status)    constraints.push(where('status',    '==', opts.status));
+    if (opts?.hostel)    constraints.push(where('hostel',    '==', opts.hostel));
 
     const snap = await getDocs(query(collection(db, 'passes'), ...constraints));
-    return snap.docs.map(fromDoc);
+    return snap.docs
+      .map(fromDoc)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   } catch (err: any) {
     console.error('[passService] listPasses failed:', err);
     throw new Error(friendlyError(err, 'Failed to load passes list.'));
@@ -321,15 +325,20 @@ export function subscribeAllPasses(
   hostelId?: string,
   onError?: (err: Error) => void
 ): () => void {
-  const constraints: QueryConstraint[] = [orderBy('createdAt', 'desc')];
-  if (hostelId) constraints.unshift(where('hostel', '==', hostelId));
+  // Hostel-scoped listeners filter by equality only and sort client-side.
+  // Mixing where('hostel') + orderBy('createdAt') would require a composite
+  // Firestore index (failed-precondition without one). Unscoped (admin)
+  // listeners still use the single-field createdAt index.
+  const constraints: QueryConstraint[] = hostelId
+    ? [where('hostel', '==', hostelId)]
+    : [orderBy('createdAt', 'desc')];
 
   const q = query(collection(db, 'passes'), ...constraints);
   return onSnapshot(
     q,
     (snap) => {
       const docs = snap.docs.map(fromDoc);
-      if (hostelId) docs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      docs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       onChange(docs);
     },
     (err) => {

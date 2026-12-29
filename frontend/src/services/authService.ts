@@ -1,6 +1,7 @@
-// authService.ts — Firebase Phone OTP authentication (real SMS, no mocks)
+// authService.ts — Firebase Phone OTP authentication + one-click demo login
 import {
   signInWithPhoneNumber,
+  signInWithCustomToken,
   RecaptchaVerifier,
   signOut,
   onAuthStateChanged,
@@ -9,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { demoApi } from '../lib/api';
 
 export type UserRole = 'student' | 'parent' | 'warden' | 'guard' | 'admin';
 
@@ -327,6 +329,48 @@ export async function verifyOTP(
 }
 
 /**
+ * One-click demo sign-in (no OTP / SMS needed).
+ *
+ * Calls the backend /api/demo/login endpoint, which seeds the demo Firestore
+ * documents and mints a Firebase custom token carrying the `demo: true` claim
+ * (accepted by `isDemoCaller()` in firestore.rules). We then sign in with that
+ * token and load the seeded profile for the requested role.
+ *
+ * Each role has its own deterministic UID (demo-student, demo-parent, …), so
+ * switching roles is as simple as signing out and clicking another role.
+ */
+export async function signInDemo(role: UserRole): Promise<AppUser> {
+  let res;
+  try {
+    res = await demoApi.login(role);
+  } catch (err: any) {
+    throw new Error(err?.message || 'Demo login is unavailable right now. Please try again.');
+  }
+  if (!res?.customToken) {
+    throw new Error('Demo login is unavailable right now. Please try again.');
+  }
+
+  let cred;
+  try {
+    cred = await signInWithCustomToken(auth, res.customToken);
+  } catch (err: any) {
+    throw mapFirebaseError(err);
+  }
+
+  let profile: AppUser | null = null;
+  for (let attempt = 0; attempt < 4 && !profile; attempt++) {
+    profile = await fetchUserProfile(cred.user.uid).catch(() => null);
+    if (!profile) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!profile) {
+    await signOut(auth).catch(() => {});
+    throw new Error('Demo profile could not be loaded. Please try again.');
+  }
+
+  return profile;
+}
+
+/**
  * Fetch a Firestore user profile by uid.
  */
 export async function fetchUserProfile(uid: string): Promise<AppUser | null> {
@@ -414,6 +458,8 @@ function mapFirebaseError(err: any): Error {
     'auth/captcha-check-failed':        'reCAPTCHA verification failed. Please refresh and try again.',
     'auth/network-request-failed':      'Network error. Check your internet connection.',
     'auth/user-disabled':               'This account has been disabled. Contact administrator.',
+    'auth/invalid-custom-token':        'Demo login session expired. Please click the role button again.',
+    'auth/custom-token-mismatch':       'Demo login session mismatch. Please click the role button again.',
   };
   return new Error(messages[code] ?? err?.message ?? 'Authentication failed. Please try again.');
 }
