@@ -52,7 +52,10 @@ const LoginPage: React.FC = () => {
   // ── Redirect if already authenticated ──────────────────────────────────────
   useEffect(() => {
     if (isAuthenticated && user) {
-      navigate(ROLE_HOME[user.role] ?? '/student/dashboard', { replace: true });
+      const target = user.profileComplete === false
+        ? '/complete-profile'
+        : ROLE_HOME[user.role] ?? '/student/dashboard';
+      navigate(target, { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -75,8 +78,12 @@ const LoginPage: React.FC = () => {
     clearError();
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10) return;
-    await sendOtpCode(digits, role);
-    setResendCooldown(60); // start 60-second cooldown
+    const ok = await sendOtpCode(digits, role);
+    if (ok) {
+      setResendCooldown(60); // start 60-second cooldown only on success
+    } else {
+      reinitRecaptcha(); // reCAPTCHA is consumed on failure — reset it
+    }
   };
 
   // ── Verify OTP ──────────────────────────────────────────────────────────────
@@ -107,8 +114,12 @@ const LoginPage: React.FC = () => {
     reinitRecaptcha();
     await new Promise(r => setTimeout(r, 100));
     const digits = phone.replace(/\D/g, '');
-    await sendOtpCode(digits, role);
-    setResendCooldown(60);
+    const ok = await sendOtpCode(digits, role);
+    if (ok) {
+      setResendCooldown(60);
+    } else {
+      reinitRecaptcha();
+    }
   };
 
   // ── Cooldown ticker ───────────────────────────────────────────────────────────────────
@@ -266,7 +277,9 @@ const LoginPage: React.FC = () => {
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-text-muted pl-1">
-                    💡 Demo number pre-filled — use for demo login
+                    {DEMO_PHONE
+                      ? '💡 Demo number pre-filled — use for demo login'
+                      : 'We will send a 6-digit verification code via SMS.'}
                   </p>
                 </div>
 

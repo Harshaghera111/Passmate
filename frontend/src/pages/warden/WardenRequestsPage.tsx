@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { Search, Filter, ShieldCheck, X, Loader, CheckCircle2, XCircle, Download } from 'lucide-react';
 import { subscribeAllPasses, wardenApprove, wardenReject, exportPassesCSV, type GatePass, type CsvDateRange } from '../../services/passService';
 import { useAuthStore } from '../../store/authStore';
 import StatusPill from '../../components/ui/StatusPill';
 import SidePanel from '../../components/ui/SidePanel';
+import { reasonLabel } from '../../utils/passUtils';
 import toast from 'react-hot-toast';
 
 type TabType = 'pending' | 'approved' | 'rejected' | 'all';
@@ -22,8 +24,10 @@ const STATUS_PILL_MAP: Record<string, any> = {
 
 const WardenRequestsPage: React.FC = () => {
   const { user } = useAuthStore();
-  const [tab, setTab] = useState<TabType>('pending');
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const [tab, setTab] = useState<TabType>(initialQuery ? 'all' : 'pending');
+  const [search, setSearch] = useState(initialQuery);
   const [selectedPass, setSelectedPass] = useState<GatePass | null>(null);
   const [passes, setPasses] = useState<GatePass[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,16 +36,33 @@ const WardenRequestsPage: React.FC = () => {
   const [csvRange, setCsvRange] = useState<CsvDateRange>('today');
 
   useEffect(() => {
-    const hostelId = user?.hostel || undefined;
-    const unsub = subscribeAllPasses(data => {
-      setPasses(data);
-      setIsLoading(false);
-    }, hostelId);
+    const hostelId = user?.role === 'warden' ? (user?.hostel || undefined) : undefined;
+    setIsLoading(true);
+    const unsub = subscribeAllPasses(
+      data => {
+        setPasses(data);
+        setIsLoading(false);
+      },
+      hostelId,
+      (err) => {
+        setIsLoading(false);
+        toast.error(err.message || 'Failed to load pass requests. Check your permissions and connection.');
+      }
+    );
     return unsub;
-  }, [user?.hostel]);
+  }, [user?.hostel, user?.role]);
 
   const handleApprove = async () => {
     if (!selectedPass || !user) return;
+    // Parent approval is the first gate in the flow. Make the override explicit.
+    if (selectedPass.parentApproved !== true) {
+      const parentState = selectedPass.parentApproved === false ? 'declined by the parent' : 'still pending from the parent';
+      const ok = window.confirm(
+        `Parent approval is ${parentState} for ${selectedPass.studentName ?? 'this student'}.\n\n` +
+        'Approving now bypasses the parent step. Do you want to approve anyway?'
+      );
+      if (!ok) return;
+    }
     setActionLoading(true);
     try {
       await wardenApprove(selectedPass.id, user.uid, note);
@@ -166,7 +187,7 @@ const WardenRequestsPage: React.FC = () => {
                     </td>
                     <td className="text-sm font-medium text-text-secondary">{pass.room ?? '—'}</td>
                     <td className="max-w-[200px]">
-                      <div className="text-sm text-text-primary font-medium">{pass.reason}</div>
+                      <div className="text-sm text-text-primary font-medium">{reasonLabel(pass.reason)}</div>
                       <div className="text-xs text-text-muted truncate" title={pass.reasonDetail}>{pass.reasonDetail}</div>
                     </td>
                     <td className="text-sm">{format(pass.outTime, 'MMM d, h:mm a')}</td>
@@ -214,7 +235,7 @@ const WardenRequestsPage: React.FC = () => {
                 <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Request Details</h3>
                 <div className="bg-bg-base p-4 rounded-xl border border-border space-y-3 text-sm">
                   <div><span className="text-text-muted font-medium w-28 inline-block">Pass ID:</span> <span className="font-mono text-text-primary">{selectedPass.id}</span></div>
-                  <div><span className="text-text-muted font-medium w-28 inline-block">Reason:</span> <span className="font-semibold text-text-primary">{selectedPass.reasonDetail}</span></div>
+                  <div><span className="text-text-muted font-medium w-28 inline-block">Reason:</span> <span className="font-semibold text-text-primary">{reasonLabel(selectedPass.reason)} — {selectedPass.reasonDetail}</span></div>
                   <div><span className="text-text-muted font-medium w-28 inline-block">Out Time:</span> <span className="font-semibold text-text-primary">{format(selectedPass.outTime, 'MMM d, yyyy – h:mm a')}</span></div>
                   <div><span className="text-text-muted font-medium w-28 inline-block">Return By:</span> <span className="font-semibold text-text-primary">{format(selectedPass.expectedReturn, 'MMM d, yyyy – h:mm a')}</span></div>
                 </div>
@@ -227,8 +248,25 @@ const WardenRequestsPage: React.FC = () => {
                   {selectedPass.parentApproved === true  && <><CheckCircle2 size={18} className="text-emerald-500" /> <span className="text-sm text-emerald-700 font-medium">Approved by Parent</span></>}
                   {selectedPass.parentApproved === false && <><XCircle size={18} className="text-red-500" /> <span className="text-sm text-red-700 font-medium">Rejected by Parent</span></>}
                 </div>
+                {selectedPass.parentNote && (
+                  <p className="text-xs text-text-muted mt-1.5 italic">Parent note: "{selectedPass.parentNote}"</p>
+                )}
               </div>
             </div>
+
+            {selectedPass.parentApproved !== true && ['pending', 'parent_approved'].includes(selectedPass.status) && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-800 flex items-start gap-2">
+                <ShieldCheck size={14} className="mt-0.5 flex-shrink-0" />
+                Parent approval is still pending for this request. Approving now will bypass the parent step and ask you to confirm.
+              </div>
+            )}
+
+            {selectedPass.status === 'parent_rejected' && (
+              <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-xs text-red-700 flex items-start gap-2">
+                <XCircle size={14} className="mt-0.5 flex-shrink-0" />
+                The parent declined this request, so it cannot be approved from the normal queue. If there is a genuine emergency, use Emergency Override to issue a pass instead.
+              </div>
+            )}
 
             {['pending', 'parent_approved'].includes(selectedPass.status) && (
               <div className="mt-6 pt-6 border-t border-border space-y-4 flex-shrink-0">

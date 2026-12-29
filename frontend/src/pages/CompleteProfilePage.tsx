@@ -1,47 +1,87 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { User, Home, BookOpen, QrCode, AlertCircle, CheckCircle2, Mail } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { User, Home, BookOpen, QrCode, AlertCircle, CheckCircle2, Mail, Phone, LogOut, Loader } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { ROLE_HOME } from '../routes/ProtectedRoute';
 
-const HOSTEL_OPTIONS = [
+const BASE_HOSTELS = [
+  'Cauvery Boys Hostel',
+  'Tungabhadra Girls Hostel',
   'Block A', 'Block B', 'Block C', 'Block D',
   'Boys Hostel', 'Girls Hostel', 'PG Block',
 ];
 
 const CompleteProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, completeProfile, otpLoading, error, clearError } = useAuthStore();
+  const { user, completeProfile, logout, otpLoading, authLoading, error, clearError } = useAuthStore();
 
-  const [name,   setName]   = useState('');
-  const [room,   setRoom]   = useState('');
-  const [hostel, setHostel] = useState('');
-  const [usn,    setUsn]    = useState('');
+  const [name, setName] = useState(user?.name || '');
+  const [room, setRoom] = useState(user?.room || '');
+  const [hostel, setHostel] = useState(user?.hostel || '');
+  const [usn, setUsn] = useState(user?.usn || '');
   const [parentEmail, setParentEmail] = useState(user?.parentEmail || '');
+  const [parentPhone, setParentPhone] = useState(user?.parentPhone || '');
 
-  const isStudent = user?.role === 'student' || !user?.role;
+  const role = user?.role || 'student';
+  const isStudent = role === 'student';
+  const isAdmin = role === 'admin';
+  const isParent = role === 'parent';
+  const needsHostel = isStudent || role === 'warden' || role === 'guard';
+  const needsRoom = isStudent;
+
+  const hostelOptions = useMemo(() => {
+    const list = [...BASE_HOSTELS];
+    if (hostel && !list.includes(hostel)) list.unshift(hostel);
+    return list;
+  }, [hostel]);
+
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const parentPhoneDigits = parentPhone.replace(/\D/g, '').slice(-10);
+  const phoneRegex = /^\d{10}$/;
   const isParentEmailValid = !isStudent || emailRegex.test(parentEmail.trim());
+  const isParentPhoneValid = !isStudent || phoneRegex.test(parentPhoneDigits);
+
+  const canSubmit =
+    !!name.trim() &&
+    (!needsRoom || !!room.trim()) &&
+    (!needsHostel || !!hostel) &&
+    isParentEmailValid &&
+    isParentPhoneValid;
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
-
-    if (!name.trim() || !room.trim() || !hostel) return;
-    if (isStudent && !emailRegex.test(parentEmail.trim())) return;
+    if (!canSubmit) return;
 
     const ok = await completeProfile({
-      name:        name.trim(),
-      room:        room.trim(),
-      hostel:      hostel || undefined,
-      usn:         usn.trim() || undefined,
+      name: name.trim(),
+      room: needsRoom ? room.trim() : (room.trim() || ''),
+      hostel: needsHostel ? hostel : (hostel || undefined),
+      usn: usn.trim() || undefined,
       parentEmail: isStudent ? parentEmail.trim().toLowerCase() : undefined,
+      parentPhone: isStudent ? parentPhoneDigits : undefined,
     });
 
-    if (ok && user) {
-      navigate(ROLE_HOME[user.role] ?? '/student/dashboard', { replace: true });
+    if (ok) {
+      const latest = useAuthStore.getState().user;
+      navigate(ROLE_HOME[latest?.role ?? role] ?? '/student/dashboard', { replace: true });
     }
   };
+
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-bg-base flex items-center justify-center">
+        <Loader className="animate-spin text-accent-primary" size={36} />
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/login" replace />;
 
   return (
     <div className="min-h-screen bg-bg-base flex items-center justify-center px-4 py-12">
@@ -52,9 +92,13 @@ const CompleteProfilePage: React.FC = () => {
           <div className="w-16 h-16 bg-gradient-to-br from-accent-primary to-blue-400 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
             <QrCode size={32} className="text-white" />
           </div>
-          <h1 className="text-3xl font-extrabold font-sora text-text-primary">Complete Your Profile</h1>
+          <h1 className="text-3xl font-extrabold font-sora text-text-primary">
+            {user.profileComplete ? 'Edit Your Profile' : 'Complete Your Profile'}
+          </h1>
           <p className="text-text-muted mt-2 max-w-sm mx-auto">
-            You're almost in! Fill in a few details to set up your PassMate identity.
+            {user.profileComplete
+              ? 'Keep your PassMate details up to date.'
+              : "You're almost in! Fill in a few details to set up your PassMate identity."}
           </p>
 
           {/* Phone badge */}
@@ -97,41 +141,45 @@ const CompleteProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Room Number */}
-            <div className="float-label-group">
-              <div className="relative">
-                <Home size={15} className="absolute left-3 top-[22px] text-text-muted z-10 pointer-events-none" />
-                <input
-                  id="profile-room"
-                  type="text"
-                  placeholder=" "
-                  value={room}
-                  onChange={e => setRoom(e.target.value)}
-                  className="pl-9"
-                  required
-                />
-                <label htmlFor="profile-room" className="pl-9">Room Number *</label>
+            {/* Room Number — students only */}
+            {needsRoom && (
+              <div className="float-label-group">
+                <div className="relative">
+                  <Home size={15} className="absolute left-3 top-[22px] text-text-muted z-10 pointer-events-none" />
+                  <input
+                    id="profile-room"
+                    type="text"
+                    placeholder=" "
+                    value={room}
+                    onChange={e => setRoom(e.target.value)}
+                    className="pl-9"
+                    required
+                  />
+                  <label htmlFor="profile-room" className="pl-9">Room Number *</label>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Hostel Block */}
-            <div className="float-label-group">
-              <select
-                id="profile-hostel"
-                value={hostel}
-                onChange={e => setHostel(e.target.value)}
-                required
-              >
-                <option value="" disabled>Select hostel block *</option>
-                {HOSTEL_OPTIONS.map(h => (
-                  <option key={h} value={h}>{h}</option>
-                ))}
-              </select>
-              <label htmlFor="profile-hostel">Hostel Block *</label>
-            </div>
+            {needsHostel && (
+              <div className="float-label-group">
+                <select
+                  id="profile-hostel"
+                  value={hostel}
+                  onChange={e => setHostel(e.target.value)}
+                  required
+                >
+                  <option value="" disabled>Select hostel block *</option>
+                  {hostelOptions.map(h => (
+                    <option key={h} value={h}>{h}</option>
+                  ))}
+                </select>
+                <label htmlFor="profile-hostel">Hostel Block *</label>
+              </div>
+            )}
 
             {/* USN — only for students */}
-            {(user?.role === 'student' || !user?.role) && (
+            {isStudent && (
               <div className="float-label-group">
                 <div className="relative">
                   <BookOpen size={15} className="absolute left-3 top-[22px] text-text-muted z-10 pointer-events-none" />
@@ -172,16 +220,53 @@ const CompleteProfilePage: React.FC = () => {
               </div>
             )}
 
+            {/* Parent / Guardian Phone — required for students */}
+            {isStudent && (
+              <div className="float-label-group">
+                <div className="relative">
+                  <Phone size={15} className="absolute left-3 top-[22px] text-text-muted z-10 pointer-events-none" />
+                  <span className="absolute left-9 top-[22px] text-sm text-text-muted z-10 pointer-events-none">+91</span>
+                  <input
+                    id="profile-parent-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder=" "
+                    value={parentPhone}
+                    onChange={e => setParentPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    className="pl-[4.25rem] font-mono tracking-wider"
+                    maxLength={10}
+                    required
+                  />
+                  <label htmlFor="profile-parent-phone" className="pl-[4.25rem]">Parent / Guardian Mobile *</label>
+                </div>
+                {parentPhone && !isParentPhoneValid && (
+                  <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                    <AlertCircle size={12} /> Enter a valid 10-digit mobile number.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {isParent && (
+              <p className="text-xs text-text-muted bg-bg-muted rounded-xl p-3">
+                Parent accounts don't need a room or hostel. You'll receive approval links from your ward's pass requests.
+              </p>
+            )}
+            {isAdmin && (
+              <p className="text-xs text-text-muted bg-bg-muted rounded-xl p-3">
+                Admin accounts only need a display name.
+              </p>
+            )}
+
             {/* Progress visual */}
             <div className="bg-bg-muted rounded-xl p-4 space-y-2">
               <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">Profile Completion</p>
               <div className="flex gap-1.5">
                 {[
                   !!name.trim(),
-                  !!room.trim(),
-                  !!hostel,
-                  !!(user?.role === 'student' && usn.trim()),
-                  ...(isStudent ? [emailRegex.test(parentEmail.trim())] : []),
+                  ...(needsRoom ? [!!room.trim()] : []),
+                  ...(needsHostel ? [!!hostel] : []),
+                  ...(isStudent ? [emailRegex.test(parentEmail.trim()), isParentPhoneValid && !!parentPhoneDigits] : []),
                 ].map((done, i) => (
                   <div
                     key={i}
@@ -193,19 +278,26 @@ const CompleteProfilePage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={otpLoading || !name.trim() || !room.trim() || !hostel || !isParentEmailValid}
+              disabled={otpLoading || !canSubmit}
               className="btn btn-primary w-full h-12 text-[15px] disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {otpLoading ? (
                 <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Saving...</>
               ) : (
-                <><CheckCircle2 size={18} /> Save & Enter Dashboard</>
+                <><CheckCircle2 size={18} /> {user.profileComplete ? 'Save Changes' : 'Save & Enter Dashboard'}</>
               )}
             </button>
 
-            <p className="text-center text-xs text-text-muted">
-              * Required fields. You can update your profile anytime.
-            </p>
+            <div className="flex items-center justify-between pt-1">
+              <p className="text-xs text-text-muted">* Required fields</p>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="text-xs font-semibold text-text-secondary hover:text-red-600 flex items-center gap-1"
+              >
+                <LogOut size={12} /> Sign out
+              </button>
+            </div>
           </form>
         </div>
       </div>

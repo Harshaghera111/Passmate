@@ -32,6 +32,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
 
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
 
+  if (user.profileComplete === false) return <Navigate to="/complete-profile" replace />;
+
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     // Redirect to own dashboard instead of showing unauthorized
     return <Navigate to={ROLE_HOME[user.role] ?? '/login'} replace />;

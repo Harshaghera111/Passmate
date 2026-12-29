@@ -24,155 +24,231 @@ service cloud.firestore {
           '+919845012345',  // Seed Student
           '+919845001234',  // Seed Warden
           '+919900012345',  // Seed Guard
-          '+919000000001'   // Seed Admin
+          '+919000000001',  // Seed Admin
+          '+919000000002'   // Seed Parent
         ]
       );
     }
 
-    /**
-     * Helper to validate that a role string is one of the supported system roles.
-     */
+    /** Returns true when role is one of the supported system roles. */
     function isValidRole(role) {
       return role in ['student', 'warden', 'guard', 'admin', 'parent'];
     }
 
+    /** Caller's Firestore user document (only call for signed-in users). */
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     /**
      * Safely fetch the caller's role from their Firestore user document.
-     * Returns 'unknown' when the document does not exist, preventing crashes
-     * caused by missing user profiles (e.g. first-time OTP login).
+     * Returns 'unknown' when the document does not exist (first-time OTP login).
      */
     function userRole() {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      return userDoc.data.get('role', 'unknown');
+      return isSignedIn() ? userDoc().data.get('role', 'unknown') : 'unknown';
     }
 
     function isRole(role) {
       return isSignedIn() && userRole() == role;
     }
 
-    /**
-     * Safely get the caller's hostelId.
-     * Returns null when the document or field does not exist.
-     */
     function callerHostel() {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      return userDoc.data.get('hostel', null);
+      return isSignedIn() ? userDoc().data.get('hostel', null) : null;
+    }
+
+    // ── Admin-provisioned invites (keyed by E.164 phone number) ────────────────
+
+    function invitePath() {
+      return /databases/$(database)/documents/invites/$(request.auth.token.phone_number);
+    }
+
+    function hasInvite() {
+      return isSignedIn() && exists(invitePath());
+    }
+
+    function inviteData() {
+      return get(invitePath()).data;
     }
 
     // ── /users/{uid} ──────────────────────────────────────────────────────────
 
     match /users/{uid} {
-      // Own profile: always readable by the user themselves, or by warden/admin
-      allow read:   if isSignedIn() && (
-                      request.auth.uid == uid ||
-                      userRole() == 'warden'  ||
-                      userRole() == 'admin'
-                    );
+      // Own profile: readable by the user; admins read all;
+      // wardens may read students belonging to their own hostel.
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        userRole() == 'admin' ||
+        (userRole() == 'warden' &&
+          resource.data.get('role', '') == 'student' &&
+          resource.data.get('hostel', null) == callerHostel())
+      );
 
       // Creation security:
-      // 1. Caller must be signed in as uid.
+      // 1. Caller must be signed in as uid and phone must match their verified token.
       // 2. Role must be a valid system role.
-      // 3. Demo phone numbers can create any role (student, warden, guard, admin, parent) and set isDemo: true.
-      // 4. Production users can only create student or parent accounts and cannot set isDemo: true.
-      allow create: if isSignedIn() && request.auth.uid == uid
-                    && isValidRole(request.resource.data.get('role', 'student'))
-                    && (
-                      isDemoCaller() || (
-                        request.resource.data.get('role', 'student') in ['student', 'parent'] &&
-                        request.resource.data.get('isDemo', false) == false
-                      )
-                    );
+      // 3. Demo phones may create any role with prompt profile (isDemo handled below).
+      // 4. Production users may self-register only as student or parent (never isDemo).
+      // 5. Production staff roles require a matching admin-created invite for their phone.
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.get('phone', '') == request.auth.token.phone_number
+        && isValidRole(request.resource.data.get('role', 'student'))
+        && (
+          isDemoCaller() ||
+          (request.resource.data.get('role', 'student') in ['student', 'parent'] &&
+            request.resource.data.get('isDemo', false) == false) ||
+          (hasInvite() &&
+            request.resource.data.get('isDemo', false) == false &&
+            request.resource.data.get('role', '') == inviteData().get('role', ''))
+        );
 
       // Update security:
-      // 1. Caller must be signed in as uid.
-      // 2. Demo phone numbers: role must be valid, and updates restricted to known user schema fields.
-      // 3. Production users: CANNOT modify protected fields ('role', 'isDemo', 'roleProfiles').
-      //    Ensures isDemo cannot be self-assigned or flipped by unauthorized accounts.
-      allow update: if isSignedIn() && request.auth.uid == uid && (
-                      (
-                        isDemoCaller() &&
-                        isValidRole(request.resource.data.get('role', 'student')) &&
-                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                          'role', 'name', 'usn', 'room', 'hostel', 'profileComplete',
-                          'roleProfiles', 'updatedAt', 'createdAt', 'isDemo', 'phone', 'uid',
-                          'parentEmail'
-                        ])
-                      ) || (
-                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isDemo', 'roleProfiles'])
-                      )
-                    );
+      // 1. Demo phones: role may switch among valid roles, updates limited to schema fields.
+      // 2. Production users: may update only their own profile fields — never role,
+      //    isDemo, suspended, roleProfiles, or phone.
+      // 3. Admins: may update a limited set of management fields on any user
+      //    (suspend/reactivate, role/name/usn/room/hostel corrections).
+      allow update: if isSignedIn() && (
+        (
+          request.auth.uid == uid && (
+            isDemoCaller()
+              ? (
+                  isValidRole(request.resource.data.get('role', 'student')) &&
+                  request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                    'role', 'name', 'usn', 'room', 'hostel', 'profileComplete',
+                    'roleProfiles', 'updatedAt', 'createdAt', 'isDemo', 'phone', 'uid',
+                    'parentEmail', 'parentPhone'
+                  ])
+                )
+              : request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'name', 'usn', 'room', 'hostel', 'parentEmail', 'parentPhone',
+                  'profileComplete', 'updatedAt'
+                ])
+          )
+        ) ||
+        (
+          isRole('admin') &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'suspended', 'name', 'role', 'usn', 'room', 'hostel', 'updatedAt'
+          ])
+        )
+      );
+
+      // User documents are never deleted (audit trail + pass references).
       allow delete: if false;
     }
 
-    // ── /passes/{passId} ─────────────────────────────────────────────────────
+    // ── /invites/{phone} — admin-created staff/student onboarding invites ─────
+
+    match /invites/{phone} {
+      // The invitee may read/consume their own invite on first login; admins manage all.
+      allow read, delete: if isSignedIn() && (
+        request.auth.token.phone_number == phone ||
+        isRole('admin')
+      );
+
+      allow create, update: if isSignedIn() && isRole('admin');
+    }
+
+    // ── /passes/{passId} ──────────────────────────────────────────────────────
 
     match /passes/{passId} {
 
       // READ: own pass | warden/guard scoped to their hostel | admin
       allow read: if isSignedIn() && (
-        resource.data.studentId == request.auth.uid  ||   // student reads own
-        (userRole() == 'warden' && resource.data.hostel == callerHostel()) ||
-        (userRole() == 'guard'  && resource.data.hostel == callerHostel()) ||
+        resource.data.studentId == request.auth.uid ||
+        ((userRole() == 'warden' || userRole() == 'guard') &&
+          resource.data.get('hostel', null) == callerHostel()) ||
         userRole() == 'admin'
       );
 
-      // CREATE: students only, must match their own uid, must start as pending
-      allow create: if isSignedIn()
-        && userRole() == 'student'
-        && request.resource.data.studentId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.hostel != null;    // hostelId is mandatory
+      // CREATE:
+      //  - Students create their own request, always starting at `pending`.
+      //  - Wardens/admins may create an already-approved emergency override pass
+      //    for a student in their hostel (flagged emergencyOverride: true).
+      allow create: if isSignedIn() && (
+        (
+          userRole() == 'student' &&
+          request.resource.data.get('studentId', '') == request.auth.uid &&
+          request.resource.data.get('status', '') == 'pending' &&
+          request.resource.data.get('hostel', null) != null &&
+          request.resource.data.get('parentApproved', null) == null &&
+          request.resource.data.get('wardenApproved', null) == null
+        ) ||
+        (
+          (userRole() == 'warden' || userRole() == 'admin') &&
+          request.resource.data.get('status', '') == 'approved' &&
+          request.resource.data.get('emergencyOverride', false) == true &&
+          request.resource.data.get('studentId', '') != '' &&
+          (
+            isRole('admin') ||
+            get(/databases/$(database)/documents/users/$(request.resource.data.studentId)).data.get('hostel', null) == callerHostel()
+          )
+        )
+      );
 
-      // UPDATE: role-scoped field restrictions
+      // UPDATE: role-scoped, state-machine-aware field restrictions.
+      // Parent approvals happen exclusively through the backend Admin SDK
+      // magic-link token flow, so no client-side parent update rule exists.
       allow update: if isSignedIn() && (
-
-        // Warden approve/reject — hostel-scoped
-        (userRole() == 'warden'
-          && resource.data.hostel == callerHostel()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-               'status', 'wardenApproved', 'wardenApprovedAt', 'wardenId',
-               'wardenNote', 'qrData', 'approvedAt', 'approvedBy'
-             ])) ||
-
-        // Guard mark exit / entry — hostel-scoped
-        (userRole() == 'guard'
-          && resource.data.hostel == callerHostel()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-               'exitTime', 'entryTime', 'actualReturn', 'isLate', 'status',
-               'exitMarkedBy', 'entryMarkedBy'
-             ])) ||
-
-        // Parent approval
-        (userRole() == 'parent'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-               'parentApproved', 'parentApprovedAt', 'status'
-             ])) ||
-
-        // Admin can update any field
-        userRole() == 'admin'
+        (
+          userRole() == 'warden' &&
+          resource.data.get('hostel', null) == callerHostel() &&
+          resource.data.get('status', '') in ['pending', 'parent_approved'] &&
+          request.resource.data.get('status', '') in ['approved', 'rejected'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'wardenApproved', 'wardenApprovedAt', 'wardenId',
+            'wardenNote', 'qrData', 'approvedAt', 'approvedBy'
+          ])
+        ) ||
+        (
+          userRole() == 'guard' &&
+          resource.data.get('hostel', null) == callerHostel() &&
+          (
+            (resource.data.get('status', '') == 'approved' &&
+              request.resource.data.get('status', '') == 'active') ||
+            (resource.data.get('status', '') == 'active' &&
+              request.resource.data.get('status', '') == 'returned')
+          ) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'exitTime', 'entryTime', 'actualReturn', 'isLate', 'status',
+            'exitMarkedBy', 'entryMarkedBy'
+          ])
+        ) ||
+        isRole('admin')
       );
 
       // DELETE: never allowed — passes are permanent audit records
       allow delete: if false;
     }
 
+    // ── /pass_secrets/{passId} — server-only (Admin SDK bypasses rules) ───────
+    // Intentionally no client read/write rule: default deny applies.
+
     // ── /audit_logs/{logId} ───────────────────────────────────────────────────
 
     match /audit_logs/{logId} {
-      // READ: warden (hostel-scoped) or admin
+      // READ: admin, or warden scoped to their hostel
       allow read: if isSignedIn() && (
         userRole() == 'admin' ||
-        (userRole() == 'warden' && resource.data.get('hostelId', null) == callerHostel())
+        (userRole() == 'warden' &&
+          resource.data.get('hostelId', null) == callerHostel())
       );
 
-      // CREATE: any authenticated user, but actorId MUST equal the caller uid
-      // This prevents one user from writing audit logs on behalf of another.
+      // CREATE: any authenticated user, but actorId MUST equal the caller uid.
       allow create: if isSignedIn()
-        && request.resource.data.actorId == request.auth.uid;
+        && request.resource.data.get('actorId', '') == request.auth.uid;
 
       // UPDATE / DELETE: never — audit logs are immutable
       allow update: if false;
       allow delete: if false;
+    }
+
+    // ── /settings/{docId} — global application configuration ──────────────────
+
+    match /settings/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isRole('admin');
     }
   }
 }

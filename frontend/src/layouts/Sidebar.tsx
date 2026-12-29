@@ -22,7 +22,8 @@ const NAV_BY_ROLE: Record<string, NavItem[]> = {
     { label: 'Emergency', path: '/warden/emergency', icon: <AlertTriangle size={18} /> },
   ],
   guard: [
-    { label: 'Scan QR', path: '/guard/scan', icon: <ScanLine size={18} /> },
+    { label: 'Gate Home', path: '/guard/home', icon: <LayoutDashboard size={18} /> },
+    { label: 'Scan QR', path: '/guard/scanner', icon: <ScanLine size={18} /> },
   ],
   admin: [
     { label: 'Analytics', path: '/admin/dashboard', icon: <BarChart3 size={18} /> },
@@ -46,7 +47,13 @@ const Sidebar: React.FC = () => {
   const navigate = useNavigate();
   const navItems = NAV_BY_ROLE[user?.role || 'student'] || [];
 
-  const handleLogout = () => { logout(); navigate('/login'); };
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate('/login', { replace: true });
+    }
+  };
 
   return (
     <aside className={[

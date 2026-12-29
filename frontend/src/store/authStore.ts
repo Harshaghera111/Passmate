@@ -26,7 +26,7 @@ interface AuthState {
   resetOtpState: () => void;
   sendOtpCode: (phone: string, role: UserRole) => Promise<boolean>;
   confirmOtpCode: (code: string, role: UserRole, extra?: { name?: string; usn?: string; room?: string; hostel?: string }) => Promise<boolean>;
-  completeProfile: (data: { name: string; room: string; hostel?: string; usn?: string; parentEmail?: string }) => Promise<boolean>;
+  completeProfile: (data: { name: string; room: string; hostel?: string; usn?: string; parentEmail?: string; parentPhone?: string }) => Promise<boolean>;
   logout: () => Promise<void>;
   setUser: (user: AppUser | null) => void;
   clearError: () => void;
@@ -120,24 +120,40 @@ export const useAuthStore = create<AuthState>()(
 
       initAuthListener: () => {
         return onAuthChange(async (fbUser) => {
-          console.log('[Auth] onAuthStateChanged fired. fbUser:', fbUser?.uid ?? null);
           if (fbUser) {
             try {
-              const profile = await fetchUserProfile(fbUser.uid);
-              if (profile) {
-                console.log('[Auth] Profile loaded:', profile.role);
-                set({ user: profile, isAuthenticated: true, authLoading: false });
-              } else {
-                // Firestore profile missing — sign out gracefully
-                console.warn('[Auth] No Firestore profile found for uid:', fbUser.uid);
+              // A freshly verified user document may be written a moment after
+              // Firebase reports the signed-in user, so retry briefly on miss.
+              let profile = await fetchUserProfile(fbUser.uid);
+              for (let attempt = 0; !profile && attempt < 2; attempt++) {
+                await new Promise((r) => setTimeout(r, 400));
+                profile = await fetchUserProfile(fbUser.uid);
+              }
+
+              if (!profile) {
+                // If a login is actively in flight, don't clobber it here.
+                const current = get();
+                if (current.isAuthenticated && current.user?.uid === fbUser.uid) {
+                  set({ authLoading: false });
+                  return;
+                }
                 set({ user: null, isAuthenticated: false, authLoading: false });
+              } else if (profile.suspended) {
+                await logoutUser();
+                set({ user: null, isAuthenticated: false, authLoading: false, error: 'This account has been suspended. Please contact the hostel administration.' });
+              } else {
+                set({ user: profile, isAuthenticated: true, authLoading: false });
               }
             } catch (err) {
               console.error('[Auth] Failed to fetch profile:', err);
+              const current = get();
+              if (current.isAuthenticated && current.user?.uid === fbUser.uid) {
+                set({ authLoading: false });
+                return;
+              }
               set({ user: null, isAuthenticated: false, authLoading: false });
             }
           } else {
-            console.log('[Auth] No user signed in.');
             set({ user: null, isAuthenticated: false, authLoading: false });
           }
         });

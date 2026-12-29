@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Outlet, Navigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
@@ -6,13 +6,7 @@ import MobileNav from './MobileNav';
 import { useAuthStore } from '../store/authStore';
 
 const AppShell: React.FC = () => {
-  const { isAuthenticated, authLoading, user, initAuthListener } = useAuthStore();
-
-  // Subscribe to Firebase auth state on mount — MUST run before any auth check
-  useEffect(() => {
-    const unsubscribe = initAuthListener();
-    return unsubscribe;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { isAuthenticated, authLoading, user } = useAuthStore();
 
   // 1️⃣ While Firebase Auth is resolving, show a full-page loader — do NOT redirect yet
   if (authLoading) {

@@ -16,12 +16,23 @@ import adminRoutes from './_backend/routes/admin.js';
 const app = express();
 
 // CORS — allow same Vercel domain and any *.vercel.app preview
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:4173',
+  /\.vercel\.app$/,
+  process.env.APP_URL,
+  process.env.VITE_FRONTEND_URL,
+].filter(Boolean);
+
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:5174',
-    /\.vercel\.app$/,
-  ],
+  origin(origin, callback) {
+    // Allow same-origin / curl requests with no Origin header
+    if (!origin || allowedOrigins.some((o) => (o instanceof RegExp ? o.test(origin) : o === origin))) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
 }));
 app.use(express.json());

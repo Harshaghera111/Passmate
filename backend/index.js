@@ -13,14 +13,24 @@ import adminRoutes from './routes/admin.js';
 export const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Keep in sync with api/[...slug].mjs
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:4173',
+  /\.vercel\.app$/,              // all Vercel preview/production URLs
+  process.env.APP_URL,           // custom domain if set
+  process.env.VITE_FRONTEND_URL, // custom frontend domain if set
+].filter(Boolean);
+
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'http://localhost:4173',
-    /\.vercel\.app$/,       // all vercel preview URLs
-    process.env.VITE_FRONTEND_URL, // custom domain if set
-  ].filter(Boolean),
+  origin(origin, callback) {
+    // Allow same-origin / curl requests with no Origin header
+    if (!origin || allowedOrigins.some((o) => (o instanceof RegExp ? o.test(origin) : o === origin))) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
 }));
 app.use(express.json());

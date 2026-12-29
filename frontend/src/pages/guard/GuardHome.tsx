@@ -12,9 +12,12 @@ const GuardHome: React.FC = () => {
   const [entriesToday, setEntriesToday] = useState(0);
   const [isLoading,    setIsLoading]    = useState(true);
 
-  const handleLogout = () => {
-    authLogout();
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await authLogout();
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   // ── Real-time stats from Firestore (scoped to guard's hostel) ────────────
@@ -23,13 +26,17 @@ const GuardHome: React.FC = () => {
     todayStart.setHours(0, 0, 0, 0);
     const hostelId = authUser?.hostel || undefined;
 
-    const unsub = subscribeAllPasses((passes) => {
-      const exits   = passes.filter(p => p.exitTime  && new Date(p.exitTime)  >= todayStart).length;
-      const entries = passes.filter(p => p.entryTime && new Date(p.entryTime) >= todayStart).length;
-      setExitsToday(exits);
-      setEntriesToday(entries);
-      setIsLoading(false);
-    }, hostelId);
+    const unsub = subscribeAllPasses(
+      (passes) => {
+        const exits   = passes.filter(p => p.exitTime  && new Date(p.exitTime)  >= todayStart).length;
+        const entries = passes.filter(p => p.entryTime && new Date(p.entryTime) >= todayStart).length;
+        setExitsToday(exits);
+        setEntriesToday(entries);
+        setIsLoading(false);
+      },
+      hostelId,
+      () => setIsLoading(false)
+    );
     return unsub;
   }, [authUser?.hostel]);
 

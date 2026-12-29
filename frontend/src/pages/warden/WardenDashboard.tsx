@@ -12,11 +12,13 @@ import {
 } from '../../services/passService';
 import StatCard from '../../components/ui/StatCard';
 import StatusPill from '../../components/ui/StatusPill';
+import { reasonLabel } from '../../utils/passUtils';
 import toast from 'react-hot-toast';
 import { Download } from 'lucide-react';
 
 const WardenDashboard: React.FC = () => {
   const { user } = useAuthStore();
+  // Warden dashboards are scoped to a hostel; admin sees every hostel.
   const navigate  = useNavigate();
 
   const [passes,        setPasses]        = useState<GatePass[]>([]);
@@ -26,17 +28,32 @@ const WardenDashboard: React.FC = () => {
 
   // ── Real-time Firestore subscription (scoped to warden's hostel if set) ──────
   useEffect(() => {
-    const hostelId = user?.hostel || undefined;
-    const unsub = subscribeAllPasses((data) => {
-      setPasses(data);
-      setIsLoading(false);
-    }, hostelId);
+    const hostelId = user?.role === 'warden' ? (user?.hostel || undefined) : undefined;
+    const unsub = subscribeAllPasses(
+      (data) => {
+        setPasses(data);
+        setIsLoading(false);
+      },
+      hostelId,
+      (err) => {
+        setIsLoading(false);
+        toast.error(err.message || 'Failed to load passes. Check your permissions and connection.');
+      }
+    );
     return unsub;
-  }, [user?.hostel]);
+  }, [user?.hostel, user?.role]);
 
   // ── Actions ───────────────────────────────────────────────────────────────────
   const handleApprove = async (pass: GatePass) => {
     if (!user) return;
+    if (pass.parentApproved !== true) {
+      const parentState = pass.parentApproved === false ? 'declined by the parent' : 'still pending from the parent';
+      const ok = window.confirm(
+        `Parent approval is ${parentState} for ${pass.studentName ?? 'this student'}.\n\n` +
+        'Approving now bypasses the parent step. Do you want to approve anyway?'
+      );
+      if (!ok) return;
+    }
     setActionLoading(pass.id);
     try {
       await wardenApprove(pass.id, user.uid);
@@ -183,7 +200,7 @@ const WardenDashboard: React.FC = () => {
                           </td>
                           <td className="text-sm">{pass.room ?? '—'}</td>
                           <td className="max-w-[150px] text-sm">
-                            <div className="font-medium text-text-primary truncate">{pass.reason}</div>
+                            <div className="font-medium text-text-primary truncate">{reasonLabel(pass.reason)}</div>
                             <div className="text-xs text-text-muted truncate" title={pass.reasonDetail}>{pass.reasonDetail}</div>
                           </td>
                           <td className="text-sm whitespace-nowrap">{format(pass.outTime, 'MMM d, h:mm a')}</td>

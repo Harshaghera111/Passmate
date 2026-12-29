@@ -223,6 +223,18 @@ const HistoryPage: React.FC = () => {
                   <span className="text-[11px] text-text-muted hidden sm:block">
                     {STATUS_LABEL[pass.status] ?? pass.status}
                   </span>
+
+                  {/* Primary action: open the pass (QR when approved, share link when pending) */}
+                  <button
+                    onClick={() => navigate(`/student/pass/${pass.id}`)}
+                    className="text-[11px] font-semibold text-accent-primary hover:underline whitespace-nowrap"
+                  >
+                    {pass.status === 'pending' && pass.parentApproved !== true
+                      ? 'Share Parent Link →'
+                      : ['approved', 'active'].includes(pass.status)
+                      ? 'View QR →'
+                      : 'View Pass →'}
+                  </button>
                 </div>
               </div>
             </div>

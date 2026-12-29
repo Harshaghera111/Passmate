@@ -7,7 +7,7 @@ import {
   type ConfirmationResult,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 export type UserRole = 'student' | 'parent' | 'warden' | 'guard' | 'admin';
@@ -19,6 +19,8 @@ export interface RoleProfile {
   room?: string;
   hostel?: string;
   parentEmail?: string;
+  /** Parent's phone number (E.164 without +91 prefix, 10 digits) for student–parent linking */
+  parentPhone?: string;
   profileComplete: boolean;
 }
 
@@ -32,9 +34,13 @@ export interface AppUser {
   room?: string;
   hostel?: string;
   parentEmail?: string;
+  /** Parent's E.164 phone (10 digits, no country code) — stored on student profile for parent–student linking */
+  parentPhone?: string;
   createdAt?: Date;
   /** true when the user has completed their profile (name + room) */
   profileComplete?: boolean;
+  /** Set by an admin to block sign-in and pass privileges */
+  suspended?: boolean;
 }
 
 /**
@@ -68,6 +74,7 @@ export const DEFAULT_DEMO_PROFILES: Record<UserRole, RoleProfile> = {
     room: 'A-204',
     hostel: 'Cauvery Boys Hostel',
     parentEmail: 'parent.demo@passmate.dev',
+    parentPhone: '9000000002',  // Demo parent phone (+919000000002)
     profileComplete: true,
   },
   warden: {
@@ -217,6 +224,7 @@ export async function verifyOTP(
       room: activeProfile.room || null,
       hostel: activeProfile.hostel || null,
       parentEmail: activeProfile.parentEmail || null,
+      parentPhone: activeProfile.parentPhone || null,
       profileComplete: activeProfile.profileComplete ?? true,
       roleProfiles,
       updatedAt: serverTimestamp(),
@@ -235,6 +243,7 @@ export async function verifyOTP(
       room: activeProfile.room,
       hostel: activeProfile.hostel,
       parentEmail: activeProfile.parentEmail,
+      parentPhone: activeProfile.parentPhone,
       profileComplete: activeProfile.profileComplete,
       createdAt: existingData?.createdAt?.toDate ? existingData.createdAt.toDate() : new Date(),
     } as AppUser;
@@ -242,29 +251,68 @@ export async function verifyOTP(
 
   // ── PRODUCTION ACCOUNT FLOW ───────────────────────────────────────────────
   if (!snap.exists()) {
-    // Brand-new production user:
-    // Security check: Production users cannot self-register as warden, guard, or admin
-    if (['warden', 'guard', 'admin'].includes(role)) {
+    // Check whether an admin pre-provisioned this phone number via an invite.
+    // Invite docs are keyed by the E.164 phone number (e.g. "+919845012345").
+    const inviteRef = doc(db, 'invites', phone);
+    const inviteSnap = await getDoc(inviteRef);
+    const invite = inviteSnap.exists() ? inviteSnap.data() : null;
+
+    // Brand-new production user without an invite:
+    // Security check: production users cannot self-register as warden, guard, or admin.
+    if (!invite && ['warden', 'guard', 'admin'].includes(role)) {
       await signOut(auth);
       throw new Error(`Self-registration is not permitted for the ${role.toUpperCase()} role.`);
     }
 
+    const assignedRole: UserRole = invite?.role ?? role;
     const newProfile = {
       uid,
       phone,
-      role,
+      role: assignedRole,
       isDemo: false,
-      ...extra,
+      name: invite?.name || extra?.name || null,
+      usn: invite?.usn || extra?.usn || null,
+      room: invite?.room || extra?.room || null,
+      hostel: invite?.hostel || extra?.hostel || null,
+      parentEmail: null,
+      parentPhone: null,
       profileComplete: false,
+      suspended: false,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
     await setDoc(userRef, newProfile);
-    return { uid, phone, role, isDemo: false, ...extra, profileComplete: false, createdAt: new Date() };
+
+    // Consume the invite so it cannot be reused.
+    if (invite) {
+      await deleteDoc(inviteRef).catch(() => {
+        // Non-fatal: invite consumption is best-effort; rules also block re-use once user exists.
+      });
+    }
+
+    return {
+      uid,
+      phone,
+      role: assignedRole,
+      isDemo: false,
+      name: newProfile.name ?? undefined,
+      usn: newProfile.usn ?? undefined,
+      room: newProfile.room ?? undefined,
+      hostel: newProfile.hostel ?? undefined,
+      profileComplete: false,
+      suspended: false,
+      createdAt: new Date(),
+    };
   }
 
   // Existing production user:
   const data = snap.data();
   const registeredRole = data.role as UserRole;
+
+  if (data.suspended === true) {
+    await signOut(auth);
+    throw new Error('This account has been suspended. Please contact the hostel administration.');
+  }
 
   // Security check: Prevent privilege escalation or unauthorized role selection
   if (registeredRole !== role) {
@@ -294,7 +342,7 @@ export async function fetchUserProfile(uid: string): Promise<AppUser | null> {
  */
 export async function saveUserProfile(
   uid: string,
-  data: { name: string; room: string; hostel?: string; usn?: string; parentEmail?: string }
+  data: { name: string; room: string; hostel?: string; usn?: string; parentEmail?: string; parentPhone?: string }
 ): Promise<AppUser> {
   const userRef = doc(db, 'users', uid);
   const snap = await getDoc(userRef);
@@ -303,10 +351,17 @@ export async function saveUserProfile(
   const existingData = snap.data();
   const currentRole = (existingData.role || 'student') as UserRole;
 
+  // Whitelist profile fields so arbitrary keys can never be written from the client
   const updateData: Record<string, any> = {
-    ...data,
+    name: data.name,
+    room: data.room,
     profileComplete: true,
+    updatedAt: serverTimestamp(),
   };
+  if (data.hostel !== undefined) updateData.hostel = data.hostel;
+  if (data.usn !== undefined) updateData.usn = data.usn;
+  if (data.parentEmail !== undefined) updateData.parentEmail = data.parentEmail;
+  if (data.parentPhone !== undefined) updateData.parentPhone = data.parentPhone;
 
   // If demo account with roleProfiles, sync changes into the active roleProfile
   // Only sync when explicitly marked as a demo account to avoid touching protected fields for production users
@@ -316,6 +371,7 @@ export async function saveUserProfile(
     if (data.hostel) updateData[`roleProfiles.${currentRole}.hostel`] = data.hostel;
     if (data.usn) updateData[`roleProfiles.${currentRole}.usn`] = data.usn;
     if (data.parentEmail) updateData[`roleProfiles.${currentRole}.parentEmail`] = data.parentEmail;
+    if (data.parentPhone) updateData[`roleProfiles.${currentRole}.parentPhone`] = data.parentPhone;
     updateData[`roleProfiles.${currentRole}.profileComplete`] = true;
   }
 

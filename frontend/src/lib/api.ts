@@ -2,32 +2,63 @@
 // Production (Vercel): /api routes to the serverless function on the same domain
 // Local dev: points to localhost:3001 (run backend separately)
 // Custom backend: set VITE_API_URL env var to override
+import { auth } from '../services/firebase';
+
 const BASE_URL = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL + '/api'
+  ? import.meta.env.VITE_API_URL.replace(/\/$/, '') + '/api'
   : import.meta.env.PROD
     ? '/api'                     // same-domain Vercel serverless
     : 'http://localhost:3001/api'; // local dev backend
 
-function getToken(): string | null {
-  return localStorage.getItem('passmate_token');
+/**
+ * Resolve an auth token for API calls.
+ * - Firebase ID token (current sign-in) is preferred — verified by Firebase Admin on the server.
+ * - Legacy JWT from `passmate_token` is kept as a fallback for old SQL-only endpoints.
+ */
+async function resolveToken(): Promise<string | null> {
+  try {
+    const current = auth.currentUser;
+    if (current) return await current.getIdToken();
+  } catch {
+    // Fall through to legacy token
+  }
+  try {
+    return localStorage.getItem('passmate_token');
+  } catch {
+    return null;
+  }
 }
 
 async function request<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getToken();
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
+  const token = await resolveToken();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    });
+  } catch {
+    throw new Error('Unable to reach the server. Please check your internet connection and try again.');
+  }
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`);
+  const raw = await res.text();
+  let data: any = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(data?.error || data?.message || `Request failed (${res.status})`);
+  }
   return data as T;
 }
 
@@ -119,11 +150,22 @@ export const passApi = {
 
   get: (id: string) => request<GatePass>(`/passes/${id}`),
 
-  getParentPass: (id: string, token: string) => 
-    request<GatePass>(`/passes/parent/${id}?token=${token}`),
+  getParentPass: (id: string, token: string) =>
+    request<GatePass>(`/passes/parent/${id}?token=${encodeURIComponent(token)}`),
 
   create: (data: CreatePassInput) =>
     request<GatePass>('/passes', { method: 'POST', body: JSON.stringify(data) }),
+
+  /**
+   * Generate (or retrieve) the secure parent-approval token for a pass.
+   * Requires the signed-in student's Firebase ID token (sent automatically).
+   * Returns the shareable magic link.
+   */
+  createParentToken: (id: string) =>
+    request<{ success: boolean; passId: string; parentToken: string; parentApprovalUrl: string }>(
+      `/passes/${id}/parent-token`,
+      { method: 'POST' }
+    ),
 
   wardenApprove: (id: string, note?: string) =>
     request<GatePass>(`/passes/${id}/warden-approve`, { method: 'PATCH', body: JSON.stringify({ note }) }),

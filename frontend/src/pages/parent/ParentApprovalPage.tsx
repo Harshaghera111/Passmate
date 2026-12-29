@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { CheckCircle2, XCircle, Clock, ShieldCheck, Loader, AlertCircle, LogOut } from 'lucide-react';
-import { getPass, parentApprove, type GatePass } from '../../services/passService';
+import { CheckCircle2, XCircle, Clock, ShieldCheck, Loader, AlertCircle, LogOut, Mail } from 'lucide-react';
+import type { GatePass } from '../../services/passService';
 import { passApi } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
+
+const REASON_LABELS: Record<string, string> = {
+  home_visit: 'Home Visit',
+  medical: 'Medical',
+  personal: 'Personal Work',
+  event: 'College Event',
+  other: 'Other',
+};
 
 const ParentApprovalPage: React.FC = () => {
   const { id: paramId } = useParams();
@@ -17,39 +25,56 @@ const ParentApprovalPage: React.FC = () => {
   const { isAuthenticated, logout } = useAuthStore();
   const [pass, setPass]         = useState<GatePass | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionDone, setActionDone] = useState(false);
   const [decision, setDecision] = useState<'approved' | 'rejected' | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  const toGatePass = (p: any) => ({
+    ...p,
+    outTime: p.outTime ? new Date(p.outTime) : new Date(),
+    expectedReturn: p.expectedReturn ? new Date(p.expectedReturn) : new Date(),
+    parentApprovedAt: p.parentApprovedAt ? new Date(p.parentApprovedAt) : undefined,
+    createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
+  }) as GatePass;
+
+  const refreshPass = async () => {
+    if (!passId || !token) return;
+    try {
+      const p = await passApi.getParentPass(passId, token);
+      setPass(toGatePass(p));
+    } catch {
+      // If the refresh itself fails, keep the current state visible.
+    }
+  };
+
   useEffect(() => {
+    let cancelled = false;
     if (!passId) { setIsLoading(false); return; }
 
-    if (token) {
-      // Secure token-based approval via backend API (no Firestore authentication required)
-      passApi.getParentPass(passId, token)
-        .then((p: any) => {
-          setPass({
-            ...p,
-            outTime: p.outTime ? new Date(p.outTime) : new Date(),
-            expectedReturn: p.expectedReturn ? new Date(p.expectedReturn) : new Date(),
-            parentApprovedAt: p.parentApprovedAt ? new Date(p.parentApprovedAt) : undefined,
-            createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
-          } as GatePass);
-        })
-        .catch((err) => {
-          console.warn('[ParentApprovalPage] Failed to fetch pass via token:', err.message);
-        })
-        .finally(() => setIsLoading(false));
-    } else if (isAuthenticated) {
-      // Authenticated parent portal view
-      getPass(passId)
-        .then(p => setPass(p))
-        .catch(() => {})
-        .finally(() => setIsLoading(false));
-    } else {
+    if (!token) {
+      setLoadError('This approval link is missing its security token. Please open the complete link shared by your ward.');
       setIsLoading(false);
+      return;
     }
-  }, [passId, token, isAuthenticated]);
+
+    setIsLoading(true);
+    setLoadError(null);
+    passApi.getParentPass(passId, token)
+      .then((p: any) => {
+        if (cancelled) return;
+        setPass(toGatePass(p));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadError(err.message || 'We could not verify this approval link.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [passId, token]);
 
   const handleLogout = async () => {
     await logout();
@@ -57,23 +82,21 @@ const ParentApprovalPage: React.FC = () => {
   };
 
   const handleDecision = async (approve: boolean) => {
-    if (!passId || !pass) return;
+    if (!passId || !pass || !token) return;
     setActionLoading(true);
     try {
-      if (token) {
-        // Validated server-side with single-use token via backend
-        await passApi.parentApprove(passId, token, approve ? 'approve' : 'reject');
-      } else if (isAuthenticated) {
-        // Authenticated parent update
-        await parentApprove(passId, approve);
-      } else {
-        throw new Error('Approval token is missing. Please use the secure link sent via SMS.');
-      }
+      await passApi.parentApprove(passId, token, approve ? 'approve' : 'reject');
       setDecision(approve ? 'approved' : 'rejected');
       setActionDone(true);
       toast.success(approve ? 'Pass approved by parent!' : 'Pass rejected by parent.');
     } catch (err: any) {
-      toast.error(err.message || 'Failed to submit decision');
+      const msg: string = err?.message || 'Failed to submit decision';
+      toast.error(msg);
+      // 409 conflict (token consumed / already responded elsewhere): reload the
+      // latest pass state so the UI reflects the recorded decision.
+      if (/already|responded|expired|invalid|used/i.test(msg)) {
+        await refreshPass();
+      }
     } finally {
       setActionLoading(false);
     }
@@ -81,13 +104,14 @@ const ParentApprovalPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-bg-base flex items-center justify-center">
+      <div className="min-h-screen bg-bg-base flex flex-col items-center justify-center gap-3">
         <Loader className="animate-spin text-accent-primary" size={40} />
+        <p className="text-sm text-text-muted font-medium">Verifying approval link…</p>
       </div>
     );
   }
 
-  // ── Authenticated Parent Portal empty state (no passId in URL) ─────────────
+  // ── Parent portal landing (no passId in URL) ──────────────────────────────
   if (!passId) {
     return (
       <div className="min-h-screen bg-bg-base flex items-center justify-center p-4">
@@ -105,16 +129,16 @@ const ParentApprovalPage: React.FC = () => {
               <Clock size={32} />
             </div>
             <div>
-              <h2 className="text-xl font-bold font-sora text-text-primary">No Active Pass Request</h2>
+              <h2 className="text-xl font-bold font-sora text-text-primary">No Active Pass Request Open</h2>
               <p className="text-text-muted text-sm mt-2 leading-relaxed">
-                Welcome to PassMate! When your student submits a new gate pass request, you will automatically receive an SMS notification with a direct approval link.
+                When your ward requests a gate pass, open the approval link they share with you (sent to your registered email) to review and respond.
               </p>
             </div>
             <div className="p-4 bg-bg-muted rounded-2xl border border-border text-xs text-text-secondary text-left space-y-1.5">
               <p className="font-semibold text-text-primary">How approvals work:</p>
               <p>1. Student creates an out-pass request.</p>
-              <p>2. You receive an SMS notification with a unique link.</p>
-              <p>3. Tap the link to instantly review and approve or decline.</p>
+              <p>2. You receive a unique approval link from your ward.</p>
+              <p>3. Open the link to review and approve or decline — no login needed.</p>
             </div>
             {isAuthenticated ? (
               <button
@@ -139,16 +163,27 @@ const ParentApprovalPage: React.FC = () => {
     );
   }
 
-  // ── Magic-link error state (passId present but document not found) ──────────
+  // ── Invalid / expired link state ──────────────────────────────────────────
   if (!pass) {
     return (
       <div className="min-h-screen bg-bg-base flex flex-col items-center justify-center p-6 text-center">
         <AlertCircle size={64} className="text-red-500 mb-4" />
-        <h1 className="text-2xl font-bold text-text-primary">Pass Not Found</h1>
-        <p className="text-text-muted mt-2">The approval link may be invalid or expired.</p>
+        <h1 className="text-2xl font-bold text-text-primary">Approval Link Not Valid</h1>
+        <p className="text-text-muted mt-2 max-w-sm text-sm">
+          {loadError || 'The approval link may be invalid or expired.'}
+        </p>
+        <p className="text-text-muted mt-3 max-w-sm text-xs">
+          Ask your ward to open the pass in PassMate and share a fresh approval link with you.
+        </p>
       </div>
     );
   }
+
+  const now = new Date();
+  const isExpired = now > pass.expectedReturn;
+  const isAlreadyResponded = pass.parentApproved !== null && pass.parentApproved !== undefined;
+  const isAwaitingParent = pass.status === 'pending' && !isAlreadyResponded && !isExpired;
+  const reasonLabel = REASON_LABELS[pass.reason] ?? pass.reason;
 
   return (
     <div className="min-h-screen bg-bg-base flex items-center justify-center p-4">
@@ -173,6 +208,7 @@ const ParentApprovalPage: React.FC = () => {
             <div>
               <p className="font-bold text-text-primary text-lg">{pass.studentName}</p>
               <p className="text-text-muted text-xs font-mono">{pass.usn} · Room {pass.room}</p>
+              {pass.hostel && <p className="text-text-muted text-xs mt-0.5">{pass.hostel}</p>}
             </div>
           </div>
 
@@ -195,7 +231,7 @@ const ParentApprovalPage: React.FC = () => {
             </div>
             <div className="border-t border-border" />
             <div>
-              <p className="text-xs text-text-muted mb-1">Reason</p>
+              <p className="text-xs text-text-muted mb-1">Reason · {reasonLabel}</p>
               <p className="font-semibold text-text-primary">{pass.reasonDetail}</p>
             </div>
           </div>
@@ -215,7 +251,7 @@ const ParentApprovalPage: React.FC = () => {
                   : 'The hostel has been notified of your rejection.'}
               </p>
             </div>
-          ) : pass.parentApproved !== null ? (
+          ) : isAlreadyResponded ? (
             <div className={`rounded-2xl p-5 text-center border-2 ${pass.parentApproved ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
               {pass.parentApproved
                 ? <CheckCircle2 size={32} className="text-emerald-500 mx-auto mb-2" />
@@ -223,6 +259,18 @@ const ParentApprovalPage: React.FC = () => {
               <p className="font-semibold text-text-primary">
                 You have already {pass.parentApproved ? 'approved' : 'rejected'} this pass.
               </p>
+            </div>
+          ) : isExpired ? (
+            <div className="rounded-2xl p-5 text-center border-2 bg-gray-50 border-gray-200">
+              <Clock size={32} className="text-gray-400 mx-auto mb-2" />
+              <p className="font-semibold text-text-primary">This request has expired.</p>
+              <p className="text-sm text-text-muted mt-1">No action is needed. Ask your ward to submit a new request.</p>
+            </div>
+          ) : !isAwaitingParent ? (
+            <div className="rounded-2xl p-5 text-center border-2 bg-gray-50 border-gray-200">
+              <AlertCircle size={32} className="text-gray-400 mx-auto mb-2" />
+              <p className="font-semibold text-text-primary">This request is no longer awaiting parent approval.</p>
+              <p className="text-sm text-text-muted mt-1 capitalize">Current status: {pass.status.replace('_', ' ')}</p>
             </div>
           ) : (
             <div className="flex gap-3">
@@ -243,6 +291,12 @@ const ParentApprovalPage: React.FC = () => {
                 Approve
               </button>
             </div>
+          )}
+
+          {pass.parentApproved === false && pass.status === 'parent_rejected' && (
+            <p className="text-center text-xs text-text-muted flex items-center justify-center gap-1.5">
+              <Mail size={12} /> The student and warden have been notified of your decision.
+            </p>
           )}
 
           <p className="text-center text-xs text-text-muted">

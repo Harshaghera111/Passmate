@@ -10,10 +10,15 @@ const CONFIG: Record<Role, { label: string; bg: string; text: string }> = {
   parent: { label: 'Parent', bg: 'bg-emerald-50', text: 'text-emerald-700' },
 };
 
-interface RoleBadgeProps { role: Role; }
+interface RoleBadgeProps { role: Role | string; }
 
 const RoleBadge: React.FC<RoleBadgeProps> = ({ role }) => {
-  const c = CONFIG[role];
+  const key = (role || '').toLowerCase() as Role;
+  const c = CONFIG[key] ?? {
+    label: role ? role.charAt(0).toUpperCase() + role.slice(1) : 'System',
+    bg: 'bg-gray-100',
+    text: 'text-gray-600',
+  };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-semibold ${c.bg} ${c.text}`}>
       {c.label}

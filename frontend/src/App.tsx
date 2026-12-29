@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import AppShell from './layouts/AppShell';
-import ProtectedRoute from './routes/ProtectedRoute';
+import ProtectedRoute, { ROLE_HOME } from './routes/ProtectedRoute';
+import { useAuthStore } from './store/authStore';
 
 // Public pages
 import LoginPage from './pages/LoginPage';
@@ -34,7 +35,23 @@ import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 import AdminLogsPage from './pages/admin/AdminLogsPage';
 import AdminViolationsPage from './pages/admin/AdminViolationsPage';
 
+/** Sends the signed-in user to the home page for their active role. */
+const HomeRedirect: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
+  const target = user ? ROLE_HOME[user.role] ?? '/login' : '/login';
+  return <Navigate to={target} replace />;
+};
+
 const App: React.FC = () => {
+  const initAuthListener = useAuthStore((s) => s.initAuthListener);
+
+  // Resolve the Firebase Auth session once at the app root so that every route
+  // (including full-screen pages outside AppShell) gets accurate auth state.
+  useEffect(() => {
+    const unsubscribe = initAuthListener();
+    return unsubscribe;
+  }, [initAuthListener]);
+
   return (
     <>
       <Toaster position="top-center" />
@@ -49,10 +66,13 @@ const App: React.FC = () => {
 
         {/* Parent magic-link approval (no auth required) */}
         <Route path="/parent/approve/:id" element={<ParentApprovalPage />} />
-        <Route path="/parent/approve"     element={<ParentApprovalPage />} />
+        <Route path="/parent/approve" element={<ParentApprovalPage />} />
 
         {/* ── Authenticated + role-protected routes ── */}
         <Route element={<AppShell />}>
+
+          {/* Role-aware landing page */}
+          <Route path="/" element={<HomeRedirect />} />
 
           {/* Student */}
           <Route path="/student/dashboard" element={
@@ -120,8 +140,6 @@ const App: React.FC = () => {
             </ProtectedRoute>
           } />
 
-          {/* Catch-all redirect */}
-          <Route path="/" element={<Navigate to="/student/dashboard" replace />} />
         </Route>
 
         {/* ── Full-screen routes (outside AppShell) ── */}
@@ -135,11 +153,7 @@ const App: React.FC = () => {
             <GuardHome />
           </ProtectedRoute>
         } />
-        <Route path="/guard/scan" element={
-          <ProtectedRoute allowedRoles={['guard', 'admin']}>
-            <GuardHome />
-          </ProtectedRoute>
-        } />
+        <Route path="/guard/scan" element={<Navigate to="/guard/home" replace />} />
         <Route path="/guard/scanner" element={
           <ProtectedRoute allowedRoles={['guard', 'admin']}>
             <GuardScannerPage />
@@ -155,6 +169,9 @@ const App: React.FC = () => {
             <GuardInvalidPassPage />
           </ProtectedRoute>
         } />
+
+        {/* Unknown paths fall back to the role-aware landing page */}
+        <Route path="*" element={<Navigate to="/" replace />} />
 
       </Routes>
     </>

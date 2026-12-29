@@ -15,7 +15,8 @@ const NAV_BY_ROLE: Record<string, { label: string; path: string; icon: React.Rea
     { label: 'Students', path: '/warden/students', icon: <Users size={20} /> },
   ],
   guard: [
-    { label: 'Scan', path: '/guard/scan', icon: <ScanLine size={20} /> },
+    { label: 'Home', path: '/guard/home', icon: <LayoutDashboard size={20} /> },
+    { label: 'Scan', path: '/guard/scanner', icon: <ScanLine size={20} /> },
   ],
   admin: [
     { label: 'Analytics', path: '/admin/dashboard', icon: <BarChart3 size={20} /> },

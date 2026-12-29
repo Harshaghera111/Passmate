@@ -315,7 +315,7 @@ const StudentDashboard: React.FC = () => {
             </div>
           ) : pendingPass ? (
             <div
-              onClick={() => navigate('/student/history')}
+              onClick={() => navigate(`/student/pass/${pendingPass.id}`)}
               className="bg-amber-50 border border-amber-200 rounded-2xl p-6 relative overflow-hidden cursor-pointer hover:shadow-md transition-all"
             >
               <div className="flex gap-4 items-start">
@@ -324,11 +324,15 @@ const StudentDashboard: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-3 mb-1">
-                    <h3 className="text-lg font-bold font-sora text-amber-900">Pass under review</h3>
+                    <h3 className="text-lg font-bold font-sora text-amber-900">
+                      {pendingPass.parentApproved === true ? 'Waiting for Warden' : 'Waiting for Parent Approval'}
+                    </h3>
                     <span className="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-badge text-[10px] font-bold uppercase tracking-wider">Pending</span>
                   </div>
                   <p className="text-amber-700 text-sm max-w-md">
-                    Your pass request is currently waiting for warden approval.
+                    {pendingPass.parentApproved === true
+                      ? 'Your parent approved this request. It is now waiting for warden approval.'
+                      : 'Tap to open this pass and share the secure approval link with your parent.'}
                   </p>
                   <div className="mt-4 flex flex-col sm:flex-row gap-4">
                     <div className="flex items-center gap-2 text-sm">
@@ -341,10 +345,10 @@ const StudentDashboard: React.FC = () => {
                     </div>
                     <div className="hidden sm:block text-amber-300">→</div>
                     <div className="flex items-center gap-2 text-sm">
-                      <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center ${pendingPass.status === 'parent_approved' ? 'bg-amber-100 text-amber-600' : 'bg-gray-100 text-gray-400'}`}>
                         <Clock size={14} />
                       </div>
-                      <span className="text-amber-700">Warden Approval Pending</span>
+                      <span className={pendingPass.status === 'parent_approved' ? 'text-amber-700' : 'text-amber-700/50'}>Warden Approval Pending</span>
                     </div>
                   </div>
                 </div>

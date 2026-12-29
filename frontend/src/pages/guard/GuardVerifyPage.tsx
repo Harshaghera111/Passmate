@@ -4,9 +4,11 @@ import {
   CheckCircle2, ChevronLeft, XCircle, Loader,
   Clock, AlertTriangle, LogOut, LogIn, User,
 } from 'lucide-react';
-import { validatePass, markExit, markEntry, getPass, type GatePass } from '../../services/passService';
+// Clock is used in the footer
+import { markExit, markEntry, getPass, type GatePass } from '../../services/passService';
 import { useAuthStore } from '../../store/authStore';
 import { format, formatDistanceToNowStrict } from 'date-fns';
+import { reasonLabel } from '../../utils/passUtils';
 import toast from 'react-hot-toast';
 
 // ─── Validation result categories ─────────────────────────────────────────────
@@ -40,12 +42,25 @@ function classify(pass: GatePass | null, rawReason?: string): VerifyResult {
   if (!['approved', 'active'].includes(pass.status)) {
     return { state: 'not_approved', pass, message: rawReason || `Pass status is "${pass.status}" — not approved yet.`, color: 'red' };
   }
+  if (pass.status === 'active' && pass.exitTime) {
+    // Student is out — can ALWAYS mark entry, even after expected return.
+    // Returning late is not a reason to trap a student outside campus.
+    const isLate = now > pass.expectedReturn;
+    return {
+      state: 'valid_entry',
+      pass,
+      message: isLate
+        ? `Student is out since ${format(pass.exitTime, 'h:mm a')} and is past the expected return time (${format(pass.expectedReturn, 'MMM d, h:mm a')}). Mark entry — this will be recorded as LATE.`
+        : `Student is currently out since ${format(pass.exitTime, 'h:mm a')}. Mark entry when returning.`,
+      color: isLate ? 'amber' : 'blue',
+    };
+  }
+  if (pass.status === 'active' && !pass.exitTime) {
+    // Defensive: active status without exit timestamp — treat as exited now.
+    return { state: 'valid_entry', pass, message: 'Student is marked out of campus. Mark entry when returning.', color: 'blue' };
+  }
   if (now > pass.expectedReturn) {
     return { state: 'expired', pass, message: 'Pass has expired: current time is past the expected return time.', color: 'red' };
-  }
-  if (pass.status === 'active' && pass.exitTime) {
-    // Student is out — can mark entry
-    return { state: 'valid_entry', pass, message: `Student is currently out since ${format(pass.exitTime, 'h:mm a')}. Mark entry when returning.`, color: 'blue' };
   }
   if (pass.status === 'approved' && !pass.exitTime) {
     // Student hasn't exited yet — can mark exit
@@ -63,16 +78,28 @@ const COLOR_CLASSES = {
 };
 
 const LiveTimer: React.FC<{ targetDate: Date }> = ({ targetDate }) => {
-  const [timeLeft, setTimeLeft] = useState(() => formatDistanceToNowStrict(targetDate));
+  const compute = () => {
+    const diff = targetDate.getTime() - Date.now();
+    if (diff > 0) {
+      return { text: `${formatDistanceToNowStrict(targetDate)} left`, overdue: false };
+    }
+    return { text: `${formatDistanceToNowStrict(targetDate)} overdue`, overdue: true };
+  };
+  const [state, setState] = useState(compute);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft(formatDistanceToNowStrict(targetDate));
-    }, 60000); // update every minute
+    const tick = () => setState(compute());
+    tick();
+    const timer = setInterval(tick, 30000);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetDate]);
 
-  return <span className="ml-1 text-[11px] opacity-80 font-normal">({timeLeft} left)</span>;
+  return (
+    <span className={`ml-1 text-[11px] font-normal ${state.overdue ? 'text-red-600 font-semibold' : 'opacity-80'}`}>
+      ({state.text})
+    </span>
+  );
 };
 
 const GuardVerifyPage: React.FC = () => {
@@ -98,13 +125,9 @@ const GuardVerifyPage: React.FC = () => {
 
     const load = async () => {
       try {
-        // Use validatePass for the initial check, then getPass for full data
-        const [validation, fullPass] = await Promise.all([
-          validatePass(id),
-          getPass(id),
-        ]);
-        const classified = classify(fullPass, validation.reason);
-        setResult(classified);
+        // Single fetch; classify() performs all validity checks deterministically.
+        const fullPass = await getPass(id);
+        setResult(classify(fullPass));
       } catch (err: any) {
         console.error('[GuardVerify] Error:', err);
         toast.error('Failed to verify pass.');
@@ -207,7 +230,7 @@ const GuardVerifyPage: React.FC = () => {
 
           <h1 className="text-2xl font-black font-sora tracking-widest drop-shadow-md text-center">
             {result.state === 'valid_exit'       && 'VALID — READY TO EXIT'}
-            {result.state === 'valid_entry'      && 'STUDENT IS OUT'}
+            {result.state === 'valid_entry'      && (new Date() > (pass?.expectedReturn ?? new Date(0)) ? 'LATE RETURN' : 'STUDENT IS OUT')}
             {result.state === 'already_returned' && 'ALREADY RETURNED'}
             {result.state === 'expired'          && 'PASS EXPIRED'}
             {result.state === 'not_approved'     && 'NOT APPROVED'}
@@ -243,7 +266,7 @@ const GuardVerifyPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-y-3 text-sm">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-text-muted mb-0.5">Reason</p>
-                  <p className="font-bold text-text-primary">{pass.reason ?? '—'}</p>
+                  <p className="font-bold text-text-primary">{reasonLabel(pass.reason)}</p>
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase text-text-muted mb-0.5">Hostel</p>

@@ -51,16 +51,8 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/passes/:id
-router.get('/:id', authenticate, async (req, res) => {
-  try {
-    const pass = await db('gate_passes').where('id', req.params.id).first();
-    if (!pass) return res.status(404).json({ error: 'Pass not found' });
-    res.json(await enrichPass(pass));
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
+// NOTE: Specific GET routes (/parent/:id, /verify/:passId) are registered below
+// BEFORE the generic GET /:id handler so Express does not shadow them.
 
 // POST /api/passes — student creates request
 router.post('/', authenticate, requireRole('student'), async (req, res) => {
@@ -149,26 +141,39 @@ router.post('/:id/parent-token', async (req, res) => {
       return res.status(403).json({ error: 'Forbidden: You are not authorized to manage tokens for this pass' });
     }
 
-    // 5. Ensure pass is in a state eligible for parent approval
-    if (!['pending', 'parent_rejected'].includes(passData.status)) {
+    // 5. Ensure pass is still awaiting a parent response
+    if (passData.parentApproved != null) {
+      return res.status(409).json({ error: 'This pass has already received a parent response.' });
+    }
+    if (passData.status !== 'pending') {
       return res.status(400).json({
         error: `Cannot generate parent token: Pass is currently "${passData.status}" (must be "pending")`,
       });
     }
 
-    // 6. Generate UUID token and securely store/rotate in pass_secrets/{passId}
-    const parentToken = uuidv4();
-    const now = new Date();
+    // 6. Reuse an existing unused token (idempotent) so refreshing/sharing the
+    //    link never invalidates a link the parent already received.
     const secretRef = adminDb.collection('pass_secrets').doc(id);
+    const secretDoc = await secretRef.get();
+    const existing = secretDoc.exists ? secretDoc.data() : null;
+    let parentToken;
+    let reused = false;
 
-    await secretRef.set({
-      passId: id,
-      parentToken,
-      parentTokenUsed: false,
-      studentId: decodedUser.uid,
-      createdAt: now,
-      rotatedAt: now,
-    });
+    if (existing?.parentToken && existing.parentTokenUsed !== true && existing.studentId === decodedUser.uid) {
+      parentToken = existing.parentToken;
+      reused = true;
+    } else {
+      parentToken = uuidv4();
+      const now = new Date();
+      await secretRef.set({
+        passId: id,
+        parentToken,
+        parentTokenUsed: false,
+        studentId: decodedUser.uid,
+        createdAt: now,
+        rotatedAt: now,
+      });
+    }
 
     // 7. Remove any legacy parentToken stored directly on the pass document
     if (passData.parentToken) {
@@ -177,15 +182,17 @@ router.post('/:id/parent-token', async (req, res) => {
       }).catch(err => console.warn('[passes] Notice: Could not clear legacy token on pass doc:', err.message));
     }
 
-    const origin = req.get('origin') || process.env.APP_URL || 'http://localhost:5173';
+    const origin = (req.get('origin') || process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
     const parentApprovalUrl = `${origin}/parent/approve/${id}?token=${parentToken}`;
 
-    return res.status(201).json({
+    return res.status(reused ? 200 : 201).json({
       success: true,
       passId: id,
       parentToken,
       parentApprovalUrl,
-      message: 'Parent approval token generated and stored in pass_secrets securely',
+      message: reused
+        ? 'Existing parent approval link returned'
+        : 'Parent approval token generated and stored in pass_secrets securely',
     });
   } catch (err) {
     console.error('[passes] POST /:id/parent-token error:', err);
@@ -238,7 +245,7 @@ router.get('/parent/:id', async (req, res) => {
         const expectedToken = secretData?.parentToken || passData.parentToken;
         const isTokenUsed = secretData
           ? secretData.parentTokenUsed
-          : (passData.parentTokenUsed || passData.parentApproved !== null);
+          : (passData.parentTokenUsed || passData.parentApproved != null);
 
         // Validate token
         if (!expectedToken || expectedToken !== token) {
@@ -256,8 +263,9 @@ router.get('/parent/:id', async (req, res) => {
           outTime: passData.outTime?.toDate ? passData.outTime.toDate() : passData.outTime,
           expectedReturn: passData.expectedReturn?.toDate ? passData.expectedReturn.toDate() : passData.expectedReturn,
           status: passData.status,
-          parentApproved: passData.parentApproved,
+          parentApproved: passData.parentApproved ?? null,
           parentApprovedAt: passData.parentApprovedAt?.toDate ? passData.parentApprovedAt.toDate() : passData.parentApprovedAt,
+          parentNote: passData.parentNote ?? null,
           parentTokenUsed: !!isTokenUsed,
         });
       }
@@ -336,7 +344,7 @@ router.patch('/:id/parent-approve', async (req, res) => {
         const expectedToken = secretData?.parentToken || passData.parentToken;
         const isTokenUsed = secretData
           ? secretData.parentTokenUsed
-          : (passData.parentTokenUsed || passData.parentApproved !== null);
+          : (passData.parentTokenUsed || passData.parentApproved != null);
 
         // Validate token
         if (!expectedToken || expectedToken !== token) {
@@ -344,7 +352,7 @@ router.patch('/:id/parent-approve', async (req, res) => {
         }
 
         // Reject previously used tokens
-        if (isTokenUsed || passData.parentApproved !== null) {
+        if (isTokenUsed || passData.parentApproved != null) {
           throw { status: 409, message: 'This pass has already been responded to' };
         }
 
@@ -384,7 +392,7 @@ router.patch('/:id/parent-approve', async (req, res) => {
         }
 
         transaction.update(passRef, updateData);
-        return { success: true, studentId: passData.studentId };
+        return { success: true, studentId: passData.studentId, hostelId: passData.hostel ?? null };
       });
 
       if (txResult) {
@@ -397,6 +405,7 @@ router.patch('/:id/parent-approve', async (req, res) => {
             passId: id,
             actorId: 'parent',
             actorRole: 'parent',
+            hostelId: txResult.hostelId,
             timestamp: new Date(),
             meta: { note: note || null },
           });
@@ -545,13 +554,36 @@ router.patch('/:id/scan-entry', authenticate, requireRole('guard'), async (req, 
   }
 });
 
-// GET /api/passes/verify/:passId
-router.get('/verify/:passId', authenticate, requireRole('guard'), async (req, res) => {
+// GET /api/passes/verify/:passId — must stay ABOVE GET /:id
+router.get('/verify/:passId', authenticate, requireRole('guard', 'warden', 'admin'), async (req, res) => {
   try {
     const pass = await db('gate_passes').where('id', req.params.passId).first();
     if (!pass) return res.status(404).json({ valid: false, error: 'Pass not found' });
     const valid = pass.status === 'approved' || pass.status === 'active';
     res.json({ valid, pass: await enrichPass(pass) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/passes/:id — registered LAST so /parent/:id and /verify/:passId resolve correctly
+router.get('/:id', authenticate, async (req, res) => {
+  try {
+    const pass = await db('gate_passes').where('id', req.params.id).first();
+    if (!pass) return res.status(404).json({ error: 'Pass not found' });
+
+    const { role, id: userId, hostelId } = req.user;
+    if (role === 'student' && pass.student_id !== userId) {
+      return res.status(403).json({ error: 'Forbidden: you can only view your own passes' });
+    }
+    if ((role === 'warden' || role === 'guard') && pass.student_id) {
+      const student = await db('users').where('id', pass.student_id).select('hostel_id').first();
+      if (student && hostelId && student.hostel_id !== hostelId) {
+        return res.status(403).json({ error: 'Forbidden: pass belongs to another hostel' });
+      }
+    }
+
+    res.json(await enrichPass(pass));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

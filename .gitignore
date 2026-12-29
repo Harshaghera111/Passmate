@@ -50,3 +50,8 @@ tsconfig.tsbuildinfo
 .vite/
 frontend/.vite/
 
+# Vercel / Firebase CLI local state
+.vercel/
+.firebase/
+firebase-debug.log*
+
