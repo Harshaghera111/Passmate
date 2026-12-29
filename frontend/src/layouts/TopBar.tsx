@@ -37,9 +37,21 @@ const TopBar: React.FC = () => {
       return subscribeStudentPasses(user.uid, setPasses, () => setPasses([]));
     }
     if (isStaff) {
-      const hostelId = user.role === 'warden' ? (user.hostel || undefined) : undefined;
+      const isWarden = user.role === 'warden';
+      const hostelId = isWarden ? (user.hostel || undefined) : undefined;
       const unsubPasses = subscribeAllPasses(setPasses, hostelId, () => setPasses([]));
-      const unsubUsers = subscribeUsers(setUsers, undefined, () => setUsers([]));
+      // Wardens may only read students of their own hostel (Firestore rules),
+      // so the users query must be scoped the same way as the pass query.
+      let unsubUsers: () => void = () => {};
+      if (isWarden) {
+        if (hostelId) {
+          unsubUsers = subscribeUsers(setUsers, { role: 'student', hostel: hostelId }, () => setUsers([]));
+        } else {
+          setUsers([]);
+        }
+      } else {
+        unsubUsers = subscribeUsers(setUsers, undefined, () => setUsers([]));
+      }
       return () => { unsubPasses(); unsubUsers(); };
     }
     setPasses([]);

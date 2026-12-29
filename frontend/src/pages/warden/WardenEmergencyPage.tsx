@@ -32,8 +32,13 @@ const WardenEmergencyPage: React.FC = () => {
     setLookingUp(true);
     setLookupError(null);
     try {
-      const all = await fetchUsers({ role: 'student' });
-      // Wardens can only issue passes for students of their own hostel.
+      // Wardens can only read (and issue passes for) students of their own
+      // hostel, so scope the Firestore query itself — an unscoped query is
+      // rejected by the security rules.
+      const wardenScope = user?.role === 'warden' && user.hostel
+        ? { role: 'student' as const, hostel: user.hostel }
+        : { role: 'student' as const };
+      const all = await fetchUsers(wardenScope);
       const scoped = user?.role === 'warden'
         ? all.filter((s) => s.hostel === user.hostel)
         : all;
