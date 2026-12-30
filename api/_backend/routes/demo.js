@@ -519,53 +519,65 @@ async function ensureDemoSeed(adminDb) {
 }
 
 /**
- * Delete everything created during demo sessions: extra passes (and their
- * parent tokens), extra audit logs written by demo accounts, and extra
- * invites created by the demo admin. Seeded documents are left for
- * ensureDemoSeed() to restore.
+ * Delete everything that is not part of the canonical demo dataset:
+ *  - every pass that is not one of the 9 seeded passes (session-created or
+ *    legacy non-demo passes) and its parent token in pass_secrets
+ *  - every user document that is not one of the demo role accounts
+ *  - every audit log that is not one of the 8 seeded logs
+ *  - every invite that is not the seeded demo invite
+ * Seeded documents are left for ensureDemoSeed() to restore afterwards.
+ *
+ * The whole app is demo-first: "Reset demo data" is meant to return the
+ * Firestore database to exactly the seeded demo content.
  */
 async function cleanupDemoExtras(adminDb) {
   const seedIds = new Set(SEED_PASS_IDS);
-  const removedPassIds = new Set();
-  const studentIds = [DEMO_ROLES.student.uid, ...EXTRA_STUDENTS.map((s) => s.uid)];
-  for (const studentId of studentIds) {
-    const snap = await adminDb.collection('passes').where('studentId', '==', studentId).get();
-    const extras = snap.docs.filter((d) => !seedIds.has(d.id));
-    if (extras.length === 0) continue;
+  const demoUserIds = new Set([
+    ...Object.values(DEMO_ROLES).map((spec) => spec.uid),
+    ...EXTRA_STUDENTS.map((s) => s.uid),
+  ]);
+
+  // Passes + parent tokens
+  const passSnap = await adminDb.collection('passes').get();
+  const extraPasses = passSnap.docs.filter((d) => !seedIds.has(d.id));
+  if (extraPasses.length > 0) {
     const batch = adminDb.batch();
-    for (const d of extras) {
-      removedPassIds.add(d.id);
+    for (const d of extraPasses) {
       batch.delete(d.ref);
       batch.delete(adminDb.collection('pass_secrets').doc(d.id));
     }
     await batch.commit();
   }
+  // Orphaned secrets (e.g. a token whose pass was already deleted)
+  const secretSnap = await adminDb.collection('pass_secrets').get();
+  const orphanSecrets = secretSnap.docs.filter((d) => !seedIds.has(d.id));
+  if (orphanSecrets.length > 0) {
+    const batch = adminDb.batch();
+    for (const d of orphanSecrets) batch.delete(d.ref);
+    await batch.commit();
+  }
 
-  // Remove every non-seed audit log produced by demo activity:
-  //  - actions by demo accounts (student / warden / guard / admin / parent)
-  //  - parent magic-link decisions (the backend writes actorId "parent")
-  //  - any log pointing at a seeded demo pass or a session pass we just deleted
+  // Users (Firestore profile docs only; Firebase Auth users are left alone)
+  const userSnap = await adminDb.collection('users').get();
+  const extraUsers = userSnap.docs.filter((d) => !demoUserIds.has(d.id));
+  if (extraUsers.length > 0) {
+    const batch = adminDb.batch();
+    for (const d of extraUsers) batch.delete(d.ref);
+    await batch.commit();
+  }
+
+  // Audit logs
   const seedLogIds = new Set(SEED_LOG_IDS);
-  const actorIds = new Set([
-    ...Object.values(DEMO_ROLES).map((spec) => spec.uid),
-    ...EXTRA_STUDENTS.map((s) => s.uid),
-    'parent',
-  ]);
   const logSnap = await adminDb.collection('audit_logs').get();
-  const extraLogs = logSnap.docs.filter((d) => {
-    if (seedLogIds.has(d.id)) return false;
-    const log = d.data() || {};
-    return actorIds.has(log.actorId) || seedIds.has(log.passId) || removedPassIds.has(log.passId);
-  });
+  const extraLogs = logSnap.docs.filter((d) => !seedLogIds.has(d.id));
   if (extraLogs.length > 0) {
     const batch = adminDb.batch();
     for (const d of extraLogs) batch.delete(d.ref);
     await batch.commit();
   }
 
-  const invSnap = await adminDb.collection('invites')
-    .where('createdBy', '==', DEMO_ROLES.admin.uid)
-    .get();
+  // Invites
+  const invSnap = await adminDb.collection('invites').get();
   const extraInvites = invSnap.docs.filter((d) => d.id !== SEED_INVITE_PHONE);
   if (extraInvites.length > 0) {
     const batch = adminDb.batch();
