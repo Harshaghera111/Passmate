@@ -227,23 +227,24 @@ const NotificationBell: React.FC = () => {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-bg-muted transition-colors duration-200"
+        className="relative w-10 h-10 flex items-center justify-center rounded-xl bg-white/60 hover:bg-white border border-transparent hover:border-border transition-all duration-200 hover:shadow-sm"
         aria-label="Notifications"
       >
-        <Bell size={20} className="text-text-secondary" />
+        <Bell size={19} className="text-text-secondary" />
         {unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-0.5 bg-accent-danger text-white text-[9px] font-bold rounded-full flex items-center justify-center animate-pulse">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-gradient-to-br from-rose-500 to-pink-600 text-white text-[9.5px] font-extrabold rounded-full flex items-center justify-center ring-2 ring-white shadow-[0_4px_10px_-2px_rgba(244,63,94,0.7)]">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-card shadow-xl border border-border z-50 panel-enter overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-            <h3 className="font-semibold text-sm text-text-primary font-sora">Notifications</h3>
+        <div className="absolute right-0 top-12 w-[340px] max-w-[calc(100vw-2rem)] bg-white/95 backdrop-blur-2xl rounded-[24px] shadow-[0_30px_70px_-24px_rgba(76,29,149,0.45)] border border-border/80 z-50 panel-enter overflow-hidden">
+          <div className="relative flex items-center justify-between px-4 py-3.5 border-b border-border/70">
+            <div className="absolute inset-x-6 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-brand-400 to-transparent" />
+            <h3 className="font-extrabold text-sm text-text-primary font-sora tracking-tight">Notifications</h3>
             {unread > 0 && (
-              <button onClick={markAllRead} className="text-xs text-accent-primary hover:underline font-medium">
+              <button onClick={markAllRead} className="text-[11px] font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-full transition-colors">
                 Mark all read
               </button>
             )}
@@ -261,7 +262,7 @@ const NotificationBell: React.FC = () => {
                   <div
                     key={n.id}
                     onClick={() => handleClick(n)}
-                    className={`flex gap-3 px-4 py-3 cursor-pointer transition-colors ${read ? 'bg-white' : 'bg-blue-50'} hover:bg-bg-muted`}
+                    className={`flex gap-3 px-4 py-3 cursor-pointer transition-colors border-l-2 ${read ? 'bg-white border-transparent hover:bg-bg-muted/50' : 'bg-brand-50/60 border-brand-500 hover:bg-brand-50'}`}
                   >
                     <div className="mt-0.5 flex-shrink-0">{ICON_MAP[n.type]}</div>
                     <div className="flex-1 min-w-0">
@@ -281,9 +282,10 @@ const NotificationBell: React.FC = () => {
           <div className="px-4 py-2.5 border-t border-border">
             <button
               onClick={() => { setOpen(false); navigate(viewAllHref); }}
-              className="text-xs text-accent-primary font-medium hover:underline w-full text-center"
+              className="text-xs text-brand-700 font-bold hover:underline w-full text-center flex items-center justify-center gap-1"
             >
               View all {user?.role === 'student' ? 'passes' : 'requests'}
+              <span aria-hidden>→</span>
             </button>
           </div>
         </div>

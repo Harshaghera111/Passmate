@@ -8,11 +8,19 @@ import { subscribeUsers, type UserRecord } from '../services/userService';
 import { reasonLabel, statusLabel, parsePassQrPayload } from '../utils/passUtils';
 
 const AVATAR_COLORS: Record<string, string> = {
-  student: 'from-blue-400 to-blue-600',
-  warden: 'from-purple-400 to-purple-600',
-  guard: 'from-amber-400 to-amber-600',
-  admin: 'from-red-400 to-red-600',
-  parent: 'from-emerald-400 to-emerald-600',
+  student: 'from-sky-400 to-indigo-500',
+  warden: 'from-violet-400 to-fuchsia-500',
+  guard: 'from-amber-400 to-orange-500',
+  admin: 'from-rose-400 to-pink-600',
+  parent: 'from-emerald-400 to-teal-500',
+};
+
+const ROLE_TINT: Record<string, string> = {
+  student: 'bg-sky-50 text-sky-700 border-sky-100',
+  warden: 'bg-violet-50 text-violet-700 border-violet-100',
+  guard: 'bg-amber-50 text-amber-700 border-amber-100',
+  admin: 'bg-rose-50 text-rose-700 border-rose-100',
+  parent: 'bg-emerald-50 text-emerald-700 border-emerald-100',
 };
 
 const TopBar: React.FC = () => {
@@ -26,6 +34,7 @@ const TopBar: React.FC = () => {
   const [passes, setPasses] = useState<GatePass[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const isStudent = user?.role === 'student';
   const isStaff = user?.role === 'warden' || user?.role === 'admin';
@@ -64,6 +73,19 @@ const TopBar: React.FC = () => {
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ⌘K / Ctrl+K jumps straight into the search box.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
   }, []);
 
   const q = query.trim().toLowerCase();
@@ -133,114 +155,124 @@ const TopBar: React.FC = () => {
 
   const placeholder = isStudent
     ? 'Search your passes...'
-    : user?.role === 'admin'
-    ? 'Search students, passes, USN...'
     : 'Search students, passes, USN...';
 
   return (
-    <header className="h-16 bg-white border-b border-border flex items-center px-4 sm:px-6 gap-4 flex-shrink-0 sticky top-0 z-30">
-      {/* Search */}
-      <div className="flex-1 max-w-md" ref={boxRef}>
-        <form onSubmit={handleSubmit} className="relative">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)}
-            placeholder={placeholder}
-            className="w-full pl-9 pr-8 py-2 text-sm border border-border rounded-input bg-bg-muted focus:bg-white focus:border-accent-primary focus:outline-none focus:shadow-[0_0_0_3px_rgba(47,111,237,0.1)] transition-all duration-200"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => { setQuery(''); setOpen(false); }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-              aria-label="Clear search"
-            >
-              <X size={14} />
-            </button>
+    <header className="sticky top-0 z-30 h-[76px] flex-shrink-0 px-4 sm:px-6 lg:px-8 pt-4 pb-2 pointer-events-none">
+      <div className="pointer-events-auto h-full flex items-center gap-3 sm:gap-4 rounded-2xl border border-white/70 bg-white/70 backdrop-blur-xl shadow-[0_10px_40px_-18px_rgba(76,29,149,0.28)] px-3 sm:px-4">
+        {/* Search */}
+        <div className="flex-1 max-w-lg relative" ref={boxRef}>
+          <form onSubmit={handleSubmit} className="relative group">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted group-focus-within:text-accent-primary transition-colors" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+              onFocus={() => setOpen(true)}
+              placeholder={placeholder}
+              className="w-full h-11 pl-10 pr-16 text-sm font-medium text-text-primary placeholder:text-text-muted/80 bg-bg-muted/60 hover:bg-bg-muted border border-transparent focus:bg-white focus:border-accent-primary/40 focus:outline-none focus:shadow-[0_0_0_4px_rgba(99,102,241,0.12)] rounded-xl transition-all duration-200"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => { setQuery(''); setOpen(false); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            ) : (
+              <kbd className="hidden sm:inline-flex items-center gap-0.5 absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md border border-border bg-white text-[10px] font-bold text-text-muted shadow-sm">
+                <span className="text-[11px]">⌘</span>K
+              </kbd>
+            )}
+          </form>
+
+          {showDropdown && (
+            <div className="absolute mt-2 w-full min-w-[300px] max-w-lg bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-border z-50 overflow-hidden max-h-[420px] overflow-y-auto animate-pop-in">
+              {matchedStudents.length > 0 && (
+                <div className="p-2">
+                  <p className="px-2.5 pt-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">Students</p>
+                  {matchedStudents.map((u) => (
+                    <button
+                      key={u.uid}
+                      onMouseDown={(e) => { e.preventDefault(); goToStudent(u); }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-brand-50 text-left transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                        <UserIcon size={15} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-text-primary truncate">{u.name || 'Unnamed student'}</p>
+                        <p className="text-[11px] text-text-muted truncate font-mono">
+                          {u.usn || '—'} {u.hostel ? `· ${u.hostel}` : ''}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {matchedPasses.length > 0 && (
+                <div className={`p-2 ${matchedStudents.length > 0 ? 'border-t border-border' : ''}`}>
+                  <p className="px-2.5 pt-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">
+                    {isStudent ? 'Your Passes' : 'Passes'}
+                  </p>
+                  {matchedPasses.map((p) => (
+                    <button
+                      key={p.id}
+                      onMouseDown={(e) => { e.preventDefault(); goToPass(p); }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-brand-50 text-left transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                        <FileText size={15} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-text-primary truncate">
+                          {isStudent ? reasonLabel(p.reason) : `${p.studentName || 'Student'} — ${reasonLabel(p.reason)}`}
+                        </p>
+                        <p className="text-[11px] text-text-muted truncate font-mono">
+                          {statusLabel(p.status)} · #{p.id.slice(0, 8)} {p.reasonDetail ? `· ${p.reasonDetail}` : ''}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {matchedPasses.length === 0 && matchedStudents.length === 0 && (
+                <div className="px-4 py-7 text-center">
+                  <p className="text-sm text-text-muted">No matches for “{query.trim()}”</p>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); }}
+                    className="text-xs text-accent-primary font-semibold hover:underline mt-2"
+                  >
+                    Open {isStudent ? 'My Passes' : 'Gate Pass Requests'} →
+                  </button>
+                </div>
+              )}
+            </div>
           )}
-        </form>
+        </div>
 
-        {showDropdown && (
-          <div className="absolute mt-1 w-full max-w-md bg-white rounded-xl shadow-xl border border-border z-50 overflow-hidden max-h-96 overflow-y-auto">
-            {matchedStudents.length > 0 && (
-              <div className="p-1.5">
-                <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Students</p>
-                {matchedStudents.map((u) => (
-                  <button
-                    key={u.uid}
-                    onMouseDown={(e) => { e.preventDefault(); goToStudent(u); }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-bg-muted text-left"
-                  >
-                    <div className="w-7 h-7 rounded-full bg-blue-50 text-accent-primary flex items-center justify-center flex-shrink-0">
-                      <UserIcon size={14} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-primary truncate">{u.name || 'Unnamed student'}</p>
-                      <p className="text-[11px] text-text-muted truncate font-mono">
-                        {u.usn || '—'} {u.hostel ? `· ${u.hostel}` : ''}
-                      </p>
-                    </div>
-                  </button>
-                ))}
+        <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+          <NotificationBell />
+
+          {/* Avatar */}
+          <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-border/80">
+            <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${gradClass} p-[2px] shadow-md flex-shrink-0`}>
+              <div className="w-full h-full rounded-full bg-white flex items-center justify-center">
+                <span className="text-[11px] font-extrabold bg-gradient-to-br from-ink-800 to-brand-700 bg-clip-text text-transparent">{initials}</span>
               </div>
-            )}
-
-            {matchedPasses.length > 0 && (
-              <div className={`p-1.5 ${matchedStudents.length > 0 ? 'border-t border-border' : ''}`}>
-                <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                  {isStudent ? 'Your Passes' : 'Passes'}
-                </p>
-                {matchedPasses.map((p) => (
-                  <button
-                    key={p.id}
-                    onMouseDown={(e) => { e.preventDefault(); goToPass(p); }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-bg-muted text-left"
-                  >
-                    <div className="w-7 h-7 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
-                      <FileText size={14} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-text-primary truncate">
-                        {isStudent ? reasonLabel(p.reason) : `${p.studentName || 'Student'} — ${reasonLabel(p.reason)}`}
-                      </p>
-                      <p className="text-[11px] text-text-muted truncate font-mono">
-                        {statusLabel(p.status)} · #{p.id.slice(0, 8)} {p.reasonDetail ? `· ${p.reasonDetail}` : ''}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {matchedPasses.length === 0 && matchedStudents.length === 0 && (
-              <div className="px-4 py-6 text-center">
-                <p className="text-sm text-text-muted">No matches for “{query.trim()}”</p>
-                <button
-                  type="button"
-                  onMouseDown={(e) => { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); }}
-                  className="text-xs text-accent-primary font-medium hover:underline mt-1.5"
-                >
-                  Open {isStudent ? 'My Passes' : 'Gate Pass Requests'} →
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 ml-auto">
-        <NotificationBell />
-        {/* Avatar */}
-        <div className="flex items-center gap-2.5 pl-2 border-l border-border">
-          <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${gradClass} flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}>
-            {initials}
-          </div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-semibold text-text-primary leading-tight">{user?.name}</p>
-            <p className="text-[11px] text-text-muted leading-tight capitalize">{user?.role}</p>
+            </div>
+            <div className="hidden sm:flex flex-col">
+              <p className="text-[13px] font-bold text-text-primary leading-tight max-w-[160px] truncate">{user?.name}</p>
+              <span className={`mt-0.5 inline-flex w-fit items-center px-1.5 py-px rounded-md border text-[9px] font-bold uppercase tracking-[0.12em] ${ROLE_TINT[user?.role || 'student'] || ROLE_TINT.student}`}>
+                {user?.role}
+              </span>
+            </div>
           </div>
         </div>
       </div>

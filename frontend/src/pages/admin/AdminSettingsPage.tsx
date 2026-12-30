@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, AlertTriangle, ShieldCheck, Loader2, RotateCcw } from 'lucide-react';
+import { Save, AlertTriangle, ShieldCheck, Loader2, RotateCcw, SlidersHorizontal, Timer, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import {
@@ -58,34 +58,47 @@ const AdminSettingsPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto page-enter flex items-center justify-center py-24 text-text-muted gap-2">
-        <Loader2 className="animate-spin" size={22} /> Loading configuration…
+      <div className="max-w-4xl mx-auto page-enter flex flex-col items-center justify-center py-24 text-text-muted gap-3">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-[0_14px_28px_-12px_rgba(99,102,241,0.8)] animate-pulse">
+          <SlidersHorizontal size={22} className="text-white" />
+        </div>
+        <Loader2 className="animate-spin text-brand-600" size={20} />
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em]">Loading configuration…</p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSave} className="max-w-4xl mx-auto page-enter">
-      <div className="mb-6 flex justify-between items-end">
+    <form onSubmit={handleSave} className="max-w-4xl mx-auto page-enter space-y-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-sora text-text-primary">System Configuration</h1>
-          <p className="text-text-muted mt-1 text-sm">Set global rules and automation logic for the gate pass system.</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur border border-border/70 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-brand-700 shadow-sm mb-2.5">
+            <Sparkles size={12} className="text-fuchsia-500" /> Hostel Policy
+          </span>
+          <h1 className="text-[28px] sm:text-[34px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+            System <span className="text-gradient">Configuration</span>
+          </h1>
+          <p className="text-text-secondary mt-1.5 text-sm">Set global rules and automation logic for the gate pass system.</p>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={isSaving}>
+        <button type="submit" className="btn btn-primary h-11 px-5 text-sm self-start sm:self-auto" disabled={isSaving}>
           {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           {isSaving ? 'Saving…' : 'Save Changes'}
         </button>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-5">
 
         {/* Pass Rules */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm p-6">
-          <h2 className="font-bold font-sora text-text-primary border-b border-border pb-3 mb-6 flex items-center gap-2">
-            <ShieldCheck size={18} className="text-accent-primary" /> Core Pass Rules
+        <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] p-5 sm:p-7">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-brand-400/70 to-transparent" />
+          <h2 className="font-extrabold font-sora text-text-primary tracking-tight pb-4 mb-6 border-b border-border/70 flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white flex items-center justify-center shadow-[0_8px_16px_-8px_rgba(99,102,241,0.8)]">
+              <ShieldCheck size={15} />
+            </span>
+            Core Pass Rules
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
              <div className="float-label-group">
                 <input
                   type="number"
@@ -122,29 +135,33 @@ const AdminSettingsPage: React.FC = () => {
                 <label>Gate Opening Time (Morning)</label>
              </div>
           </div>
-          <p className="text-xs text-text-muted mt-4">
-            These values are stored in Firestore (<span className="font-mono">settings/general</span>) and describe the
+          <p className="text-xs text-text-muted mt-5 leading-relaxed bg-bg-muted/50 border border-border/60 rounded-2xl px-4 py-3">
+            These values are stored in Firestore (<span className="font-mono font-bold text-text-secondary">settings/general</span>) and describe the
             institution's policy for reference by staff. Enforcement of late returns and emergency overrides is done by wardens.
           </p>
         </div>
 
         {/* Automation Timers */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm p-6">
-          <h2 className="font-bold font-sora text-text-primary border-b border-border pb-3 mb-6 flex items-center gap-2">
-            <AlertTriangle size={18} className="text-amber-500" /> Automation &amp; Timers
+        <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] p-5 sm:p-7">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
+          <h2 className="font-extrabold font-sora text-text-primary tracking-tight pb-4 mb-2 border-b border-border/70 flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-[0_8px_16px_-8px_rgba(245,158,11,0.8)]">
+              <Timer size={15} />
+            </span>
+            Automation &amp; Timers
           </h2>
 
-          <div className="space-y-6">
-            <div className="flex items-start justify-between gap-4">
+          <div className="divide-y divide-dashed divide-border/80">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
               <div>
-                <p className="font-semibold text-text-primary text-sm">Parent Approval Timeout</p>
+                <p className="font-extrabold text-text-primary text-[13.5px]">Parent Approval Timeout</p>
                 <p className="text-xs text-text-muted mt-0.5">Expected response window before wardens follow up with the parent.</p>
               </div>
-              <div className="w-32">
+              <div className="w-full sm:w-36 flex-shrink-0">
                 <select
                   value={settings.parentApprovalTimeoutHours}
                   onChange={(e) => update('parentApprovalTimeoutHours', Number(e.target.value))}
-                  className="w-full bg-bg-muted border border-border rounded-input px-3 py-2 text-sm outline-none"
+                  className="w-full h-10 bg-bg-muted/60 border border-border/80 rounded-xl px-3 text-[13px] font-bold text-text-primary outline-none focus:border-brand-400 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.12)] transition-all"
                 >
                   <option value={2}>2 Hours</option>
                   <option value={4}>4 Hours</option>
@@ -155,16 +172,16 @@ const AdminSettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-start justify-between gap-4 pt-4 border-t border-border border-dashed">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
               <div>
-                <p className="font-semibold text-text-primary text-sm">QR Code Validity Buffer</p>
+                <p className="font-extrabold text-text-primary text-[13.5px]">QR Code Validity Buffer</p>
                 <p className="text-xs text-text-muted mt-0.5">Time allowed to exit after the 'Out Time' has passed.</p>
               </div>
-              <div className="w-32">
+              <div className="w-full sm:w-36 flex-shrink-0">
                 <select
                   value={settings.qrBufferMinutes}
                   onChange={(e) => update('qrBufferMinutes', Number(e.target.value))}
-                  className="w-full bg-bg-muted border border-border rounded-input px-3 py-2 text-sm outline-none"
+                  className="w-full h-10 bg-bg-muted/60 border border-border/80 rounded-xl px-3 text-[13px] font-bold text-text-primary outline-none focus:border-brand-400 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.12)] transition-all"
                 >
                   <option value={15}>15 Mins</option>
                   <option value={30}>30 Mins</option>
@@ -173,17 +190,19 @@ const AdminSettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-start justify-between gap-4 pt-4 border-t border-border border-dashed">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4">
                <div>
-                  <p className="font-semibold text-text-primary text-sm flex items-center gap-2">
+                  <p className="font-extrabold text-text-primary text-[13.5px] flex items-center gap-2 flex-wrap">
                      Strict Mode (Late Returns)
                      {settings.strictMode && (
-                       <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded text-[10px] uppercase font-bold border border-red-200">Warning Active</span>
+                       <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-600 px-2.5 py-0.5 rounded-full text-[9.5px] uppercase tracking-[0.08em] font-extrabold border border-rose-200/80">
+                         <AlertTriangle size={10} /> Warning Active
+                       </span>
                      )}
                   </p>
                   <p className="text-xs text-text-muted mt-0.5">Flag students for review after N late returns in a month.</p>
                </div>
-               <div className="flex items-center gap-3">
+               <div className="flex items-center gap-3 flex-shrink-0">
                  <label className="relative inline-flex items-center cursor-pointer">
                    <input
                      type="checkbox"
@@ -191,7 +210,7 @@ const AdminSettingsPage: React.FC = () => {
                      checked={settings.strictMode}
                      onChange={(e) => update('strictMode', e.target.checked)}
                    />
-                   <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent-primary"></div>
+                   <div className="w-12 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:shadow-sm after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-indigo-500 peer-checked:to-fuchsia-500"></div>
                  </label>
                  <input
                    type="number"
@@ -199,22 +218,23 @@ const AdminSettingsPage: React.FC = () => {
                    value={settings.lateReturnThreshold}
                    onChange={(e) => update('lateReturnThreshold', Number(e.target.value))}
                    disabled={!settings.strictMode}
-                   className="w-16 bg-bg-muted border border-border rounded-input px-2 py-1 text-sm text-center outline-none disabled:opacity-50"
+                   aria-label="Late return threshold"
+                   className="w-[68px] h-10 bg-bg-muted/60 border border-border/80 rounded-xl px-2 text-sm font-extrabold text-center text-text-primary outline-none focus:border-brand-400 disabled:opacity-40"
                  />
                </div>
             </div>
           </div>
         </div>
 
-        <div className="flex justify-between items-center">
+        <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center gap-3">
           <button
             type="button"
             onClick={() => { setSettings({ ...DEFAULT_SETTINGS }); toast('Defaults restored — click Save Changes to apply.'); }}
-            className="btn btn-ghost text-sm gap-2 text-text-muted"
+            className="btn btn-ghost text-[13px] gap-2 text-text-secondary h-11"
           >
             <RotateCcw size={14} /> Reset to Defaults
           </button>
-          <button type="submit" className="btn btn-primary" disabled={isSaving}>
+          <button type="submit" className="btn btn-primary h-11 px-6 text-sm" disabled={isSaving}>
             {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             {isSaving ? 'Saving…' : 'Save Changes'}
           </button>

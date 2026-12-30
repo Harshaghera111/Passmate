@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ShieldAlert, CheckCircle2, Loader, User } from 'lucide-react';
+import { AlertTriangle, ShieldAlert, CheckCircle2, Loader, User, Zap, ArrowLeft, Clock, Ticket, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { fetchUsers, type UserRecord } from '../../services/userService';
@@ -123,40 +123,62 @@ const WardenEmergencyPage: React.FC = () => {
   if (issued) {
     return (
       <div className="max-w-2xl mx-auto page-enter">
-        <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm p-6 sm:p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 size={34} className="text-emerald-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sora text-text-primary">Emergency Pass Issued</h1>
-          <p className="text-text-muted text-sm mt-2">
-            An immediately-approved pass has been created for <span className="font-semibold text-text-primary">{issued.studentName}</span>
-            {issued.usn ? ` (${issued.usn})` : ''}. It is valid for {issued.durationHours} hour{issued.durationHours === 1 ? '' : 's'}.
-          </p>
-          <div className="bg-bg-muted border border-border rounded-xl p-4 mt-5 text-left text-sm space-y-2">
-            <div className="flex justify-between gap-4">
-              <span className="text-text-muted">Pass ID</span>
-              <span className="font-mono font-semibold text-text-primary">#{issued.id}</span>
+        <div className="relative overflow-hidden rounded-[30px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_30px_70px_-34px_rgba(76,29,149,0.45)] p-6 sm:p-8 text-center">
+          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-56 rounded-full bg-emerald-400/25 blur-[70px]" />
+          <div className="pointer-events-none absolute inset-0 grid-overlay-ink opacity-60" />
+          <div className="relative">
+            <div className="relative w-[72px] h-[72px] mx-auto mb-5">
+              <div className="absolute inset-0 rounded-[24px] bg-emerald-400/40 blur-xl animate-pulse" />
+              <div className="relative w-full h-full rounded-[24px] bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 text-white flex items-center justify-center shadow-[0_18px_36px_-12px_rgba(16,185,129,0.8)] ring-1 ring-white/40">
+                <CheckCircle2 size={36} />
+              </div>
             </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-text-muted">Valid until</span>
-              <span className="font-medium text-text-primary">{format(issued.expectedReturn, 'MMM d, h:mm a')}</span>
+            <p className="text-[10.5px] font-extrabold uppercase tracking-[0.2em] text-emerald-600 mb-2">Override approved</p>
+            <h1 className="text-[26px] sm:text-[30px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+              Emergency Pass Issued
+            </h1>
+            <p className="text-text-secondary text-sm mt-2.5 max-w-md mx-auto leading-relaxed">
+              An immediately-approved pass has been created for <span className="font-bold text-text-primary">{issued.studentName}</span>
+              {issued.usn ? ` (${issued.usn})` : ''}. It is valid for {issued.durationHours} hour{issued.durationHours === 1 ? '' : 's'}.
+            </p>
+
+            <div className="relative mt-6 rounded-[22px] bg-gradient-ink text-white p-5 text-left overflow-hidden shadow-[0_20px_40px_-22px_rgba(20,17,43,0.75)]">
+              <div className="pointer-events-none absolute -top-12 -right-8 h-36 w-36 rounded-full bg-fuchsia-500/40 blur-2xl" />
+              <div className="pointer-events-none absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-indigo-500/40 blur-2xl" />
+              <div className="relative flex items-center justify-between gap-3 mb-3">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-indigo-200/70">
+                  <Ticket size={12} /> Emergency Gate Pass
+                </span>
+                <span className="font-mono text-[11px] bg-white/10 border border-white/15 rounded-full px-2.5 py-0.5 text-white/80">
+                  #{issued.id.slice(0, 12)}
+                </span>
+              </div>
+              <div className="relative grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-200/60">Valid until</p>
+                  <p className="font-bold font-sora text-[15px] mt-1">{format(issued.expectedReturn, 'MMM d, h:mm a')}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-200/60">Approved by</p>
+                  <p className="font-bold font-sora text-[15px] mt-1">{user?.name ?? 'Warden'}</p>
+                </div>
+              </div>
+              <div className="relative mt-3 pt-3 border-t border-dashed border-white/15 text-[11.5px] text-indigo-100/75 flex items-center gap-1.5">
+                <ShieldCheck size={13} className="text-emerald-300" /> Emergency override · recorded in audit log
+              </div>
             </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-text-muted">Approved by</span>
-              <span className="font-medium text-text-primary">{user?.name ?? 'Warden'} (emergency override)</span>
+
+            <p className="text-xs text-text-muted mt-4 leading-relaxed">
+              The student can now open the pass in their dashboard to show the QR code at the gate.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 mt-6">
+              <button onClick={() => setIssued(null)} className="btn btn-secondary flex-1 h-11 text-sm">
+                Issue Another Pass
+              </button>
+              <Link to="/warden/dashboard" className="btn btn-primary flex-1 h-11 text-sm">
+                Back to Dashboard
+              </Link>
             </div>
-          </div>
-          <p className="text-xs text-text-muted mt-4">
-            The student can now open the pass in their dashboard to show the QR code at the gate.
-            This action has been recorded in the audit log.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 mt-6">
-            <button onClick={() => setIssued(null)} className="btn btn-secondary flex-1 h-11 text-sm">
-              Issue Another Pass
-            </button>
-            <Link to="/warden/dashboard" className="btn btn-primary flex-1 h-11 text-sm">
-              Back to Dashboard
-            </Link>
           </div>
         </div>
       </div>
@@ -165,30 +187,41 @@ const WardenEmergencyPage: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto page-enter">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold font-sora text-text-primary">Emergency Override</h1>
-        <p className="text-text-muted mt-1 text-sm">Issue an immediate gate pass, bypassing parent approval.</p>
+      <div className="mb-7">
+        <Link to="/warden/dashboard" className="inline-flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur border border-border/70 px-3 py-1 text-[11.5px] font-bold text-text-secondary hover:text-text-primary shadow-sm mb-2.5 transition-colors w-fit">
+          <ArrowLeft size={13} /> Back to Dashboard
+        </Link>
+        <h1 className="text-[28px] sm:text-[34px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+          Emergency <span className="text-gradient">Override</span>
+        </h1>
+        <p className="text-text-secondary mt-1.5 text-sm">Issue an immediate gate pass, bypassing parent approval.</p>
       </div>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 mb-8 shadow-sm">
-        <div className="flex gap-4">
-          <div className="w-12 h-12 bg-amber-100 rounded-full flex flex-shrink-0 items-center justify-center text-amber-600">
+      <div className="relative overflow-hidden rounded-[26px] bg-gradient-ink text-white p-5 sm:p-6 mb-6 shadow-[0_24px_50px_-28px_rgba(20,17,43,0.8)]">
+        <div className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-rose-500/45 blur-[60px]" />
+        <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-amber-500/35 blur-[60px]" />
+        <div className="relative flex gap-4 items-start">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-white flex flex-shrink-0 items-center justify-center shadow-[0_12px_24px_-10px_rgba(244,63,94,0.8)] ring-1 ring-white/25">
             <AlertTriangle size={24} />
           </div>
           <div>
-            <h3 className="font-bold text-amber-900 text-lg">Use with caution</h3>
-            <p className="text-amber-700 text-sm mt-1 leading-relaxed">
+            <h3 className="font-extrabold font-sora text-lg tracking-tight">Use with caution</h3>
+            <p className="text-indigo-100/75 text-[13px] mt-1 leading-relaxed">
               This action immediately generates an approved Gate Pass for the student without parent consent.
-              <strong> This event will be logged and audited by the Administration.</strong>
+              <strong className="text-white"> This event will be logged and audited by the Administration.</strong>
             </p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-border shadow-sm p-6 sm:p-8 space-y-6">
+      <form onSubmit={handleSubmit} className="relative overflow-hidden rounded-[30px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_24px_60px_-32px_rgba(76,29,149,0.4)] p-6 sm:p-8 space-y-6">
+        <div className="pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full bg-rose-400/10 blur-[70px]" />
 
-        <div className="grid grid-cols-1 gap-6">
+        <div className="relative grid grid-cols-1 gap-6">
           <div>
+            <label className="block text-[11px] font-extrabold uppercase tracking-[0.14em] text-text-muted mb-2.5">
+              Student lookup <span className="text-rose-500">*</span>
+            </label>
             <div className="flex gap-2 items-end">
               <div className="float-label-group flex-1">
                 <input
@@ -209,39 +242,62 @@ const WardenEmergencyPage: React.FC = () => {
                 type="button"
                 onClick={lookupStudent}
                 disabled={!usn.trim() || lookingUp}
-                className="btn btn-secondary h-12 px-4 text-sm gap-1.5 disabled:opacity-50"
+                className="btn btn-secondary h-[50px] px-4 text-sm gap-1.5 disabled:opacity-50"
               >
                 {lookingUp ? <Loader size={15} className="animate-spin" /> : <User size={15} />}
                 Verify
               </button>
             </div>
             {student && (
-              <div className="mt-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-sm flex items-center gap-3">
-                <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0" />
-                <div>
-                  <p className="font-semibold text-emerald-900">{student.name}</p>
-                  <p className="text-xs text-emerald-700">
+              <div className="mt-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 px-4 py-3 text-sm flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                  <CheckCircle2 size={17} />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-extrabold text-emerald-900 text-[13.5px] truncate">{student.name}</p>
+                  <p className="text-xs text-emerald-700/80 font-semibold">
                     {student.usn || '—'} · Room {student.room || '—'} · {student.hostel || '—'}
                   </p>
                 </div>
               </div>
             )}
             {lookupError && (
-              <p className="mt-2 text-sm text-red-600 flex items-start gap-1.5">
+              <p className="mt-2.5 text-[12.5px] font-semibold text-rose-600 flex items-start gap-1.5">
                 <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" /> {lookupError}
               </p>
             )}
           </div>
 
-          <div className="float-label-group">
-            <select value={duration} onChange={(e) => setDuration(e.target.value)} className="appearance-none">
-              <option value="1">1 Hour</option>
-              <option value="2">2 Hours</option>
-              <option value="4">4 Hours</option>
-              <option value="8">8 Hours</option>
-              <option value="24">24 Hours</option>
-            </select>
-            <label>Time Limit</label>
+          <div>
+            <label className="block text-[11px] font-extrabold uppercase tracking-[0.14em] text-text-muted mb-2.5">
+              Time limit
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { v: '1', label: '1 hour' },
+                { v: '2', label: '2 hours' },
+                { v: '4', label: '4 hours' },
+                { v: '8', label: '8 hours' },
+                { v: '24', label: '24 hours' },
+              ].map(opt => {
+                const active = duration === opt.v;
+                return (
+                  <button
+                    key={opt.v}
+                    type="button"
+                    onClick={() => setDuration(opt.v)}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-xl px-3.5 h-10 text-[12.5px] font-extrabold border transition-all duration-200',
+                      active
+                        ? 'border-transparent bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-[0_8px_18px_-8px_rgba(99,102,241,0.8)]'
+                        : 'border-border/80 bg-white/80 text-text-secondary hover:border-brand-300 hover:text-text-primary',
+                    ].join(' ')}
+                  >
+                    <Clock size={13} /> {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="float-label-group">
@@ -253,18 +309,18 @@ const WardenEmergencyPage: React.FC = () => {
               className="resize-none pt-6"
               required
             />
-            <label>Specific Reason / Medical Emergency Details</label>
+            <label>Specific reason / medical emergency details</label>
           </div>
         </div>
 
-        <div className="bg-bg-muted p-4 rounded-xl border border-border flex items-center justify-between text-sm">
-          <div>
-            <p className="text-text-muted text-xs font-bold uppercase tracking-wider mb-1">Authorized By</p>
-            <p className="font-semibold text-text-primary flex items-center gap-2">
-              <ShieldAlert size={14} className="text-accent-primary" /> {user?.name ?? 'Warden'}
+        <div className="relative rounded-2xl bg-bg-muted/70 border border-border/70 p-4 flex items-center justify-between text-sm gap-3">
+          <div className="min-w-0">
+            <p className="text-text-muted text-[10px] font-extrabold uppercase tracking-[0.14em] mb-1">Authorized by</p>
+            <p className="font-extrabold text-text-primary flex items-center gap-2 truncate">
+              <ShieldAlert size={14} className="text-brand-600 flex-shrink-0" /> {user?.name ?? 'Warden'}
             </p>
           </div>
-          <p className="font-mono text-xs text-text-muted bg-white px-3 py-1.5 rounded-lg border border-border border-dashed">
+          <p className="font-mono text-[11px] font-semibold text-text-secondary bg-white px-3 py-1.5 rounded-lg border border-border/80 border-dashed whitespace-nowrap">
             {user?.hostel || 'All hostels'}
           </p>
         </div>
@@ -272,9 +328,13 @@ const WardenEmergencyPage: React.FC = () => {
         <button
           type="submit"
           disabled={!usn.trim() || !reason.trim() || isSubmitting}
-          className="btn w-full h-14 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white font-bold text-lg rounded-xl shadow-lg shadow-red-600/20 group"
+          className="btn btn-danger w-full h-13 min-h-[52px] text-[15px] font-extrabold rounded-2xl group disabled:opacity-50 disabled:shadow-none"
         >
-          {isSubmitting ? <><Loader size={18} className="animate-spin mr-1" /> Issuing &amp; Auditing…</> : <><AlertTriangle size={20} className="mr-1 group-hover:scale-110 transition-transform" /> Issue Emergency Pass</>}
+          {isSubmitting ? (
+            <><Loader size={18} className="animate-spin" /> Issuing &amp; auditing…</>
+          ) : (
+            <><Zap size={19} className="group-hover:scale-110 transition-transform" /> Issue Emergency Pass</>
+          )}
         </button>
       </form>
     </div>

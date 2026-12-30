@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Users, Ticket, AlertTriangle, ShieldAlert, Download, Clock, RefreshCw, Loader,
+  Activity, PieChart as PieIcon, BarChart3, TrendingUp, Sparkles, ArrowUpRight,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -24,14 +25,19 @@ interface AnalyticsData {
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: any[]; label?: string }) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-white p-3 border border-border shadow-xl rounded-lg text-sm">
-        <p className="font-bold text-text-primary mb-2">{label}</p>
-        {payload.map((entry: any, index: number) => (
-           <p key={index} className="flex justify-between gap-4 font-medium" style={{color: entry.color}}>
-             <span>{entry.name}:</span>
-             <span>{entry.value}</span>
-           </p>
-        ))}
+      <div className="rounded-2xl bg-ink-900/95 backdrop-blur-xl px-4 py-3 border border-white/15 shadow-[0_20px_40px_-16px_rgba(20,17,43,0.7)] text-xs min-w-[130px]">
+        {label && <p className="font-extrabold font-sora text-white mb-2 text-[12px]">{label}</p>}
+        <div className="space-y-1">
+          {payload.map((entry: any, index: number) => (
+            <p key={index} className="flex justify-between gap-4 font-semibold text-white/80">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color || entry.payload?.color || '#818CF8' }} />
+                {entry.name}
+              </span>
+              <span className="text-white font-extrabold tabular-nums">{entry.value}</span>
+            </p>
+          ))}
+        </div>
       </div>
     );
   }
@@ -57,11 +63,11 @@ function buildAnalytics(users: UserRecord[], passes: GatePass[]): AnalyticsData 
   const count = (pred: (p: GatePass) => boolean) => passes.filter(pred).length;
 
   const statusBreakdown = [
-    { name: 'Active', value: count((p) => p.status === 'approved' || p.status === 'active'), color: '#2F6FED' },
+    { name: 'Active', value: count((p) => p.status === 'approved' || p.status === 'active'), color: '#6366F1' },
     { name: 'Returned', value: count((p) => p.status === 'returned'), color: '#10B981' },
     { name: 'Pending', value: count((p) => ['pending', 'parent_approved', 'parent_rejected'].includes(p.status)), color: '#F59E0B' },
-    { name: 'Rejected', value: count((p) => p.status === 'rejected'), color: '#EF4444' },
-    { name: 'Expired', value: count((p) => p.status === 'expired'), color: '#9BA3B2' },
+    { name: 'Rejected', value: count((p) => p.status === 'rejected'), color: '#F43F5E' },
+    { name: 'Expired', value: count((p) => p.status === 'expired'), color: '#94A3B8' },
   ].filter((s) => s.value > 0);
 
   const reasonCounts = new Map<string, number>();
@@ -178,19 +184,24 @@ const AdminDashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="p-16 flex flex-col items-center justify-center gap-3 text-text-muted">
-        <Loader className="animate-spin text-accent-primary" size={32} />
-        <p className="text-sm font-medium">Loading analytics…</p>
+      <div className="p-16 flex flex-col items-center justify-center gap-4 text-text-muted">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-[0_18px_36px_-12px_rgba(99,102,241,0.8)] animate-pulse">
+          <Activity size={26} className="text-white" />
+        </div>
+        <Loader className="animate-spin text-brand-600" size={22} />
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em]">Loading analytics…</p>
       </div>
     );
   }
 
   if (loadError && !data) {
     return (
-      <div className="max-w-md mx-auto mt-16 bg-white border border-border rounded-2xl p-8 text-center shadow-sm">
-        <AlertTriangle size={36} className="text-red-500 mx-auto mb-3" />
-        <h2 className="font-bold text-text-primary text-lg">Could not load analytics</h2>
-        <p className="text-sm text-text-muted mt-1">{loadError}</p>
+      <div className="max-w-md mx-auto mt-16 relative overflow-hidden rounded-[28px] bg-white/85 backdrop-blur-xl border border-border/80 p-8 text-center shadow-[0_30px_70px_-34px_rgba(76,29,149,0.45)]">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-rose-400 to-pink-600 text-white flex items-center justify-center shadow-[0_14px_28px_-12px_rgba(244,63,94,0.8)] mb-4">
+          <AlertTriangle size={26} />
+        </div>
+        <h2 className="font-extrabold font-sora text-text-primary text-lg tracking-tight">Could not load analytics</h2>
+        <p className="text-sm text-text-secondary mt-1.5">{loadError}</p>
         <button onClick={loadData} className="btn btn-primary mt-5 h-10 px-5 text-sm gap-2">
           <RefreshCw size={15} /> Retry
         </button>
@@ -200,89 +211,127 @@ const AdminDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 page-enter max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-sora text-text-primary">System Analytics</h1>
-          <p className="text-text-muted mt-1 text-sm">Overview of institutional gate pass metrics (live from Firestore).</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur border border-border/70 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-brand-700 shadow-sm mb-2.5">
+            <Sparkles size={12} className="text-fuchsia-500" /> Institution Analytics
+          </span>
+          <h1 className="text-[28px] sm:text-[34px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+            System <span className="text-gradient">Analytics</span>
+          </h1>
+          <p className="text-text-secondary mt-1.5 text-sm">Overview of institutional gate pass metrics (live from Firestore).</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button className="btn btn-secondary shadow-sm bg-white" onClick={loadData}>
-            <RefreshCw size={16} /> Refresh
+        <div className="flex items-center gap-2 flex-wrap">
+          <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={loadData}>
+            <RefreshCw size={15} /> Refresh
           </button>
-          <button className="btn btn-primary shadow-sm" onClick={handleExportReport}>
-            <Download size={16} /> Export Report
+          <button className="btn btn-primary h-10 px-4 text-[13px]" onClick={handleExportReport}>
+            <Download size={15} /> Export Report
           </button>
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Students" value={kpis.totalStudents} icon={<Users size={20} />} color="blue" />
-        <StatCard label="Passes Today" value={kpis.passesToday} icon={<Ticket size={20} />} color="purple" />
-        <StatCard label="Late Returns" value={kpis.lateReturns} icon={<AlertTriangle size={20} />} color="amber" />
-        <StatCard label="High Violations (3+)" value={kpis.highViolations} icon={<ShieldAlert size={20} />} color="red" />
+        <StatCard label="Total Students" value={kpis.totalStudents} icon={<Users size={20} />} color="blue" hint="Registered residents" />
+        <StatCard label="Passes Today" value={kpis.passesToday} icon={<Ticket size={20} />} color="purple" hint="Submitted since midnight" />
+        <StatCard label="Late Returns" value={kpis.lateReturns} icon={<AlertTriangle size={20} />} color="amber" hint="Flagged entries" />
+        <StatCard label="High Violations (3+)" value={kpis.highViolations} icon={<ShieldAlert size={20} />} color="red" hint="3+ late returns" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
 
         {/* Chart 1: Daily Requests (Line Chart) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-border p-5 shadow-sm">
-          <h2 className="font-bold text-text-primary font-sora mb-4">Daily Pass Requests (Last 7 Days)</h2>
+        <div className="lg:col-span-2 relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 p-5 sm:p-6 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)]">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-brand-400/70 to-transparent" />
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <h2 className="font-extrabold font-sora text-text-primary tracking-tight flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white flex items-center justify-center shadow-[0_8px_16px_-8px_rgba(99,102,241,0.8)]">
+                <TrendingUp size={15} />
+              </span>
+              Daily Pass Requests
+              <span className="hidden sm:inline text-[11px] font-bold text-text-muted bg-bg-muted/70 px-2 py-0.5 rounded-full">Last 7 days</span>
+            </h2>
+            <div className="hidden sm:flex items-center gap-3 text-[11px] font-bold text-text-muted">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#6366F1]" /> Total</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> Approved</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#F43F5E]" /> Rejected</span>
+            </div>
+          </div>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={dailyPassData} margin={{ top: 5, right: 20, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E5EC" />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9BA3B2'}} dy={10} minTickGap={30} />
-                <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9BA3B2'}} allowDecimals={false} />
-                <Tooltip content={<CustomTooltip />} />
-                <Line type="monotone" name="Total" dataKey="total" stroke="#2F6FED" strokeWidth={3} dot={false} activeDot={{r: 6}} />
-                <Line type="monotone" name="Approved" dataKey="approved" stroke="#10B981" strokeWidth={3} dot={false} activeDot={{r: 6}} />
-                <Line type="monotone" name="Rejected" dataKey="rejected" stroke="#EF4444" strokeWidth={3} dot={false} activeDot={{r: 6}} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E7E3F6" />
+                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9691B0', fontWeight: 600}} dy={10} minTickGap={30} />
+                <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#9691B0', fontWeight: 600}} allowDecimals={false} />
+                <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#C7CBFF', strokeDasharray: '4 4' }} />
+                <Line type="monotone" name="Total" dataKey="total" stroke="#6366F1" strokeWidth={3} dot={false} activeDot={{r: 6, strokeWidth: 2, stroke: '#fff'}} />
+                <Line type="monotone" name="Approved" dataKey="approved" stroke="#10B981" strokeWidth={3} dot={false} activeDot={{r: 6, strokeWidth: 2, stroke: '#fff'}} />
+                <Line type="monotone" name="Rejected" dataKey="rejected" stroke="#F43F5E" strokeWidth={3} dot={false} activeDot={{r: 6, strokeWidth: 2, stroke: '#fff'}} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Live Students Outside Panel */}
-        <div className="bg-white rounded-2xl border border-border p-5 shadow-sm flex flex-col max-h-[380px]">
-          <h2 className="font-bold text-text-primary font-sora mb-4 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" /> Live Students Outside
+        <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 p-5 sm:p-6 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] flex flex-col max-h-[420px]">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-sky-400/80 to-transparent" />
+          <h2 className="font-extrabold font-sora text-text-primary tracking-tight mb-4 flex items-center gap-2.5">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-70 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-500" />
+            </span>
+            Live Students Outside
           </h2>
-          <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+          <div className="flex-1 overflow-y-auto pr-1.5 space-y-3">
              {liveStudents.length === 0 ? (
-               <p className="text-sm text-text-muted text-center pt-8">No students currently outside.</p>
+               <div className="text-center pt-10">
+                 <div className="w-12 h-12 rounded-2xl bg-bg-muted flex items-center justify-center mx-auto mb-3 text-text-muted">
+                   <Users size={20} />
+                 </div>
+                 <p className="text-sm text-text-muted font-semibold">No students currently outside.</p>
+               </div>
              ) : liveStudents.map(student => {
                 const isLate = new Date() > student.expectedReturn;
                 return (
-                   <div key={student.id} className={`p-3 rounded-xl border flex flex-col gap-1 transition-colors ${isLate ? 'bg-red-50 border-red-100' : 'bg-gray-50 border-gray-100'}`}>
-                      <div className="flex justify-between items-start">
-                         <div className="flex flex-col gap-0.5">
-                           <span className="font-bold text-sm text-text-primary">{student.studentName}</span>
-                           <span className="text-xs font-mono text-text-secondary">{student.usn}</span>
+                   <div key={student.id} className={`relative overflow-hidden p-3.5 rounded-2xl border flex flex-col gap-1 transition-colors ${isLate ? 'bg-rose-50/80 border-rose-200/70' : 'bg-bg-muted/50 border-border/70'}`}>
+                      {isLate && <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-gradient-to-b from-rose-400 to-pink-600" />}
+                      <div className="flex justify-between items-start gap-2">
+                         <div className="flex flex-col gap-0.5 min-w-0">
+                           <span className="font-extrabold text-sm text-text-primary truncate">{student.studentName}</span>
+                           <span className="text-[11px] font-mono text-text-secondary">{student.usn}</span>
                          </div>
                          <StatusPill status={student.parentApproved ? 'parent_approved' : 'parent_pending'} size="sm" pulse={false} />
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-text-muted mt-1">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-text-muted mt-1">
                          <Clock size={12} /> Out since: {student.exitTime ? format(student.exitTime, 'h:mm a') : format(student.outTime, 'h:mm a')}
                       </div>
                       {isLate && (
-                         <div className="text-xs font-bold text-red-600 mt-1 flex items-center gap-1">
-                            <AlertTriangle size={12} /> LATE - Expected back: {format(student.expectedReturn, 'MMM d, h:mm a')}
+                         <div className="text-[11.5px] font-extrabold text-rose-600 mt-1 flex items-center gap-1">
+                            <AlertTriangle size={12} /> LATE · Expected back {format(student.expectedReturn, 'MMM d, h:mm a')}
                          </div>
                       )}
                    </div>
                 );
              })}
           </div>
-          <div className="pt-4 mt-2 border-t border-border flex justify-between items-center">
-             <span className="text-xs font-semibold text-text-muted">Total Outside</span>
-             <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold">{liveStudents.length}</span>
+          <div className="pt-4 mt-3 border-t border-border/70 flex justify-between items-center">
+             <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-text-muted">Total Outside</span>
+             <span className="inline-flex items-center gap-1.5 bg-gradient-to-r from-sky-400 to-indigo-500 text-white px-3 py-1 rounded-full text-xs font-extrabold shadow-[0_8px_16px_-8px_rgba(56,189,248,0.8)]">
+               <ArrowUpRight size={12} /> {liveStudents.length}
+             </span>
           </div>
         </div>
 
         {/* Chart 2: Status Breakdown (Donut Chart) */}
-        <div className="bg-white rounded-2xl border border-border p-5 shadow-sm flex flex-col justify-between">
-          <h2 className="font-bold text-text-primary font-sora mb-4">Current System State</h2>
+        <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 p-5 sm:p-6 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] flex flex-col justify-between">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-fuchsia-400/70 to-transparent" />
+          <h2 className="font-extrabold font-sora text-text-primary tracking-tight mb-4 flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-fuchsia-500 to-rose-500 text-white flex items-center justify-center shadow-[0_8px_16px_-8px_rgba(236,72,153,0.8)]">
+              <PieIcon size={15} />
+            </span>
+            Current System State
+          </h2>
           {statusBreakdown.length === 0 ? (
             <p className="text-sm text-text-muted text-center py-16">No passes recorded yet.</p>
           ) : (
@@ -294,9 +343,10 @@ const AdminDashboard: React.FC = () => {
                       data={statusBreakdown}
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
+                      innerRadius={62}
                       outerRadius={90}
                       paddingAngle={5}
+                      cornerRadius={6}
                       dataKey="value"
                       stroke="none"
                     >
@@ -308,13 +358,13 @@ const AdminDashboard: React.FC = () => {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="grid grid-cols-2 gap-3 mt-4">
+              <div className="grid grid-cols-2 gap-2.5 mt-4">
                 {statusBreakdown.map((item, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{backgroundColor: item.color}} />
-                    <div className="flex-1">
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">{item.name}</p>
-                      <p className="font-semibold text-text-primary text-sm">{item.value}</p>
+                  <div key={i} className="flex items-center gap-2.5 rounded-xl bg-bg-muted/50 border border-border/60 px-3 py-2">
+                    <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{backgroundColor: item.color}} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-extrabold text-text-muted uppercase tracking-[0.1em] truncate">{item.name}</p>
+                      <p className="font-extrabold font-sora text-text-primary text-[15px] leading-none mt-0.5 tabular-nums">{item.value}</p>
                     </div>
                   </div>
                 ))}
@@ -324,19 +374,32 @@ const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Chart 3: Reasons (Bar Chart) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-border p-5 shadow-sm">
-          <h2 className="font-bold text-text-primary font-sora mb-4">Top Pass Reasons</h2>
+        <div className="lg:col-span-2 relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 p-5 sm:p-6 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)]">
+          <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
+          <h2 className="font-extrabold font-sora text-text-primary tracking-tight mb-4 flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white flex items-center justify-center shadow-[0_8px_16px_-8px_rgba(139,92,246,0.8)]">
+              <BarChart3 size={15} />
+            </span>
+            Top Pass Reasons
+          </h2>
           {reasonBreakdown.length === 0 ? (
             <p className="text-sm text-text-muted text-center py-16">No pass reasons to show yet.</p>
           ) : (
             <div className="h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={reasonBreakdown} layout="vertical" margin={{ top: 0, right: 20, left: 10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E5EC" />
+                  <defs>
+                    <linearGradient id="barAurora" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#6366F1" />
+                      <stop offset="55%" stopColor="#8B5CF6" />
+                      <stop offset="100%" stopColor="#EC4899" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E7E3F6" />
                   <XAxis type="number" hide allowDecimals={false} />
-                  <YAxis dataKey="reason" type="category" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#5A6173'}} width={110} />
-                  <Tooltip cursor={{fill: '#F7F8FA'}} content={<CustomTooltip />} />
-                  <Bar dataKey="count" name="Total Passes" fill="#2F6FED" radius={[0, 4, 4, 0]} barSize={24} />
+                  <YAxis dataKey="reason" type="category" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#5B5773', fontWeight: 700}} width={110} />
+                  <Tooltip cursor={{fill: 'rgba(99,102,241,0.06)'}} content={<CustomTooltip />} />
+                  <Bar dataKey="count" name="Total Passes" fill="url(#barAurora)" radius={[0, 8, 8, 0]} barSize={22} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

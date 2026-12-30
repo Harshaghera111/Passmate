@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ShieldAlert, Mail, ShieldCheck, Loader2, RefreshCw, MessageCircle,
-  ShieldOff, CheckCircle2,
+  ShieldOff, CheckCircle2, Sparkles, Building2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
@@ -145,61 +145,81 @@ const AdminViolationsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 page-enter max-w-6xl mx-auto h-[calc(100vh-100px)] flex flex-col">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 flex-shrink-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 flex-shrink-0">
         <div>
-          <h1 className="text-2xl font-bold font-sora text-text-primary">Violation Reports</h1>
-          <p className="text-text-muted mt-1 text-sm">Students with late returns, derived live from gate pass records.</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur border border-border/70 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-rose-700 shadow-sm mb-2.5">
+            <Sparkles size={12} className="text-fuchsia-500" /> Conduct & Compliance
+          </span>
+          <h1 className="text-[28px] sm:text-[34px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+            Violation <span className="text-gradient">Reports</span>
+          </h1>
+          <p className="text-text-secondary mt-1.5 text-sm">Students with late returns, derived live from gate pass records.</p>
         </div>
-        <button onClick={fetchViolations} className="btn btn-secondary text-sm gap-2">
+        <button onClick={fetchViolations} className="btn btn-secondary h-10 px-4 text-[13px] gap-2">
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-border shadow-sm flex flex-col flex-1 min-h-0">
+      <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] flex flex-col flex-1 min-h-0">
+        <div className="absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-rose-400/70 to-transparent z-10" />
 
         {/* Controls */}
-        <div className="p-4 border-b border-border flex flex-col sm:flex-row justify-between gap-3 flex-shrink-0 bg-gray-50/50">
-          <div className="flex gap-2 flex-wrap">
+        <div className="p-4 border-b border-border/70 flex flex-col sm:flex-row justify-between gap-3 flex-shrink-0">
+          <div className="flex gap-1.5 p-1 rounded-2xl bg-bg-muted/70 w-fit max-w-full overflow-x-auto hide-scrollbar">
             <button
               onClick={() => setFilter('all')}
-              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${filter === 'all' ? 'bg-white text-text-primary shadow-sm border border-border' : 'text-text-secondary hover:text-text-primary border border-transparent'}`}
+              className={`px-3.5 py-1.5 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap transition-all duration-200 inline-flex items-center gap-1.5 ${
+                filter === 'all'
+                  ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-[0_8px_18px_-8px_rgba(99,102,241,0.8)]'
+                  : 'text-text-secondary hover:bg-white hover:text-text-primary'
+              }`}
             >
-              All Violators ({violators.length})
+              All Violators
+              <span className={`text-[10px] px-1.5 py-px rounded-full ${filter === 'all' ? 'bg-white/20 text-white' : 'bg-white text-text-muted'}`}>{violators.length}</span>
             </button>
             <button
               onClick={() => setFilter('severe')}
-              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors flex items-center gap-2 ${filter === 'severe' ? 'bg-red-50 text-red-700 shadow-sm border border-red-200' : 'text-text-secondary hover:text-red-600 border border-transparent'}`}
+              className={`px-3.5 py-1.5 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap transition-all duration-200 inline-flex items-center gap-1.5 ${
+                filter === 'severe'
+                  ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-[0_8px_18px_-8px_rgba(244,63,94,0.8)]'
+                  : 'text-text-secondary hover:bg-white hover:text-rose-600'
+              }`}
             >
-              <ShieldAlert size={14} className={filter === 'severe' ? 'text-red-500' : ''} />
-              Severe 3+ ({violators.filter(v => v.violations >= 3).length})
+              <ShieldAlert size={14} />
+              Severe 3+
+              <span className={`text-[10px] px-1.5 py-px rounded-full ${filter === 'severe' ? 'bg-white/20 text-white' : 'bg-white text-text-muted'}`}>{violators.filter(v => v.violations >= 3).length}</span>
             </button>
           </div>
-          <select
-            value={hostelFilter}
-            onChange={(e) => setHostelFilter(e.target.value)}
-            className="h-9 border border-border rounded-input px-3 text-sm text-text-secondary bg-white focus:outline-none focus:border-accent-primary"
-          >
-            <option value="all">All Hostels</option>
-            {hostelOptions.map((h) => <option key={h} value={h}>{h}</option>)}
-          </select>
+          <div className="relative">
+            <Building2 size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+            <select
+              value={hostelFilter}
+              onChange={(e) => setHostelFilter(e.target.value)}
+              className="h-10 border border-border/80 rounded-xl pl-9 pr-8 text-[13px] font-semibold text-text-secondary bg-white/85 focus:outline-none focus:border-brand-400 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.12)] transition-all appearance-none min-w-[160px]"
+            >
+              <option value="all">All Hostels</option>
+              {hostelOptions.map((h) => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </div>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-auto p-4 sm:p-6 bg-bg-base/50">
+        <div className="flex-1 overflow-auto p-4 sm:p-6">
 
           {loading && (
-            <div className="flex items-center justify-center h-48 gap-3 text-text-muted">
-              <Loader2 className="animate-spin" size={24} />
-              <span className="font-medium">Loading violation reports...</span>
+            <div className="space-y-4">
+              {[1, 2, 3].map(i => <div key={i} className="skeleton h-36 rounded-[24px]" />)}
             </div>
           )}
 
           {error && !loading && (
-            <div className="flex flex-col items-center justify-center h-48 gap-3 text-red-600">
-              <AlertTriangle size={32} />
-              <p className="font-semibold">Failed to load violations</p>
-              <p className="text-sm text-text-muted">{error}</p>
-              <button onClick={fetchViolations} className="btn btn-secondary text-sm mt-2">Try Again</button>
+            <div className="flex flex-col items-center justify-center h-48 gap-3 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-400 to-pink-600 text-white flex items-center justify-center shadow-[0_12px_24px_-10px_rgba(244,63,94,0.75)]">
+                <AlertTriangle size={24} />
+              </div>
+              <p className="font-extrabold font-sora text-text-primary">Failed to load violations</p>
+              <p className="text-sm text-text-muted max-w-sm">{error}</p>
+              <button onClick={fetchViolations} className="btn btn-secondary h-10 px-4 text-sm mt-1">Try Again</button>
             </div>
           )}
 
@@ -212,74 +232,75 @@ const AdminViolationsPage: React.FC = () => {
                   ? Math.round((student.onTimeReturns / student.totalPasses) * 100)
                   : 0;
                 return (
-                  <div key={student.id} className={`bg-white rounded-xl p-5 sm:p-6 border shadow-sm flex flex-col md:flex-row gap-6 items-start md:items-center justify-between transition-colors ${isSevere ? 'border-red-200 shadow-red-500/5' : 'border-amber-200 shadow-amber-500/5'}`}>
+                  <div key={student.id} className={`relative overflow-hidden rounded-[24px] bg-white/90 backdrop-blur border p-5 sm:p-6 shadow-[0_16px_36px_-26px_rgba(76,29,149,0.35)] flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-24px_rgba(76,29,149,0.4)] ${isSevere ? 'border-rose-200/80' : 'border-amber-200/80'}`}>
+                    <div className={`absolute left-0 top-5 bottom-5 w-[3.5px] rounded-r-full bg-gradient-to-b ${isSevere ? 'from-rose-400 to-pink-600' : 'from-amber-400 to-orange-500'}`} />
 
-                    <div className="flex items-start gap-4 flex-1">
-                      <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 border-2 ${isSevere ? 'bg-red-50 text-red-600 border-red-200' : 'bg-amber-50 text-amber-600 border-amber-200'}`}>
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                      <span className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 text-white shadow-[0_12px_24px_-12px_rgba(244,63,94,0.6)] bg-gradient-to-br ${isSevere ? 'from-rose-400 to-pink-600' : 'from-amber-400 to-orange-500'}`}>
                         {isSevere ? <ShieldAlert size={20} /> : <AlertTriangle size={20} />}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-text-primary text-lg flex items-center gap-2 flex-wrap">
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-extrabold font-sora text-text-primary text-lg tracking-tight flex items-center gap-2 flex-wrap">
                           {student.name}
-                          {isSevere && <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider">High Risk</span>}
+                          {isSevere && <span className="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-[9.5px] uppercase font-extrabold tracking-[0.08em]">High Risk</span>}
                           {student.suspended && (
-                            <span className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider">
+                            <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-[9.5px] uppercase font-extrabold tracking-[0.08em]">
                               <ShieldOff size={10} /> Suspended
                             </span>
                           )}
                         </h3>
-                        <p className="text-sm text-text-muted mt-0.5 font-mono">
+                        <p className="text-[12px] text-text-muted mt-1 font-mono font-semibold">
                           {student.usn} • {student.room} • {student.hostel}
                         </p>
 
-                        <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm">
-                          <div>
-                            <span className="text-text-muted uppercase text-[10px] font-bold block mb-0.5">Late Returns</span>
-                            <span className={`font-bold text-lg ${isSevere ? 'text-red-600' : 'text-amber-600'}`}>{student.violations}</span>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
+                          <div className={`rounded-2xl border px-3.5 py-2.5 ${isSevere ? 'bg-rose-50/70 border-rose-200/70' : 'bg-amber-50/70 border-amber-200/70'}`}>
+                            <span className="text-text-muted uppercase text-[9.5px] tracking-[0.1em] font-extrabold block mb-0.5">Late Returns</span>
+                            <span className={`font-extrabold font-sora text-[22px] leading-none tabular-nums ${isSevere ? 'text-rose-600' : 'text-amber-600'}`}>{student.violations}</span>
                           </div>
-                          <div>
-                            <span className="text-text-muted uppercase text-[10px] font-bold block mb-0.5">Total Passes</span>
-                            <span className="font-bold text-text-primary">{student.totalPasses}</span>
+                          <div className="rounded-2xl bg-bg-muted/50 border border-border/70 px-3.5 py-2.5">
+                            <span className="text-text-muted uppercase text-[9.5px] tracking-[0.1em] font-extrabold block mb-0.5">Total Passes</span>
+                            <span className="font-extrabold font-sora text-[22px] leading-none text-text-primary tabular-nums">{student.totalPasses}</span>
                           </div>
-                          <div>
-                            <span className="text-text-muted uppercase text-[10px] font-bold block mb-0.5">On-Time Returns</span>
-                            <span className="font-bold text-emerald-600">{student.onTimeReturns}</span>
+                          <div className="rounded-2xl bg-emerald-50/60 border border-emerald-200/60 px-3.5 py-2.5">
+                            <span className="text-text-muted uppercase text-[9.5px] tracking-[0.1em] font-extrabold block mb-0.5">On-Time Returns</span>
+                            <span className="font-extrabold font-sora text-[22px] leading-none text-emerald-600 tabular-nums">{student.onTimeReturns}</span>
                           </div>
-                          <div>
-                            <span className="text-text-muted uppercase text-[10px] font-bold block mb-0.5">On-Time Rate</span>
-                            <span className="font-bold text-emerald-600">{onTimeRate}%</span>
+                          <div className="rounded-2xl bg-emerald-50/60 border border-emerald-200/60 px-3.5 py-2.5">
+                            <span className="text-text-muted uppercase text-[9.5px] tracking-[0.1em] font-extrabold block mb-0.5">On-Time Rate</span>
+                            <span className="font-extrabold font-sora text-[22px] leading-none text-emerald-600 tabular-nums">{onTimeRate}%</span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="w-full md:w-auto flex flex-col gap-2 border-t md:border-t-0 border-border pt-4 md:pt-0">
+                    <div className="w-full lg:w-auto flex flex-col gap-2 border-t lg:border-t-0 border-border/70 pt-4 lg:pt-0 flex-shrink-0">
                       <button
                         onClick={() => notifyParent(student)}
-                        className="btn btn-secondary w-full md:w-auto text-sm justify-start md:justify-center"
+                        className="btn btn-secondary w-full lg:w-auto h-10 px-4 text-[13px] justify-center"
                       >
                         {student.parentEmail
-                          ? <><Mail size={16} /> Email Parent</>
+                          ? <><Mail size={15} /> Email Parent</>
                           : student.parentPhone
-                          ? <><MessageCircle size={16} /> WhatsApp Parent ({formatPhoneDisplay(student.parentPhone)})</>
-                          : <><Mail size={16} /> Notify Parent (no contact)</>}
+                          ? <><MessageCircle size={15} /> WhatsApp Parent ({formatPhoneDisplay(student.parentPhone)})</>
+                          : <><Mail size={15} /> Notify Parent (no contact)</>}
                       </button>
                       {student.suspended ? (
                         <button
                           onClick={() => toggleSuspend(student)}
                           disabled={busy}
-                          className="btn btn-secondary w-full md:w-auto text-sm justify-start md:justify-center text-emerald-700 disabled:opacity-50"
+                          className="btn btn-secondary w-full lg:w-auto h-10 px-4 text-[13px] justify-center !text-emerald-700 !border-emerald-200 hover:!bg-emerald-50 disabled:opacity-50"
                         >
-                          {busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                          {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
                           Reactivate Student
                         </button>
                       ) : (
                         <button
                           onClick={() => toggleSuspend(student)}
                           disabled={busy}
-                          className={`btn w-full md:w-auto text-sm justify-start md:justify-center disabled:opacity-50 ${isSevere ? 'bg-red-600 hover:bg-red-700 text-white border-transparent' : 'btn-danger-outline'}`}
+                          className={`${isSevere ? 'btn btn-danger' : 'btn btn-danger-outline'} w-full lg:w-auto h-10 px-4 text-[13px] justify-center disabled:opacity-50`}
                         >
-                          {busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldOff size={16} />}
+                          {busy ? <Loader2 size={15} className="animate-spin" /> : <ShieldOff size={15} />}
                           Suspend Pass Privilege
                         </button>
                       )}
@@ -290,12 +311,12 @@ const AdminViolationsPage: React.FC = () => {
               })}
 
               {filteredViolators.length === 0 && (
-                <div className="text-center py-12">
-                  <div className="w-16 h-16 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <ShieldCheck size={32} />
+                <div className="text-center py-14 px-6">
+                  <div className="w-16 h-16 rounded-[22px] bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center mx-auto mb-4 shadow-[0_16px_32px_-12px_rgba(16,185,129,0.8)]">
+                    <ShieldCheck size={30} />
                   </div>
-                  <h3 className="font-bold text-text-primary text-lg">No violations found</h3>
-                  <p className="text-sm text-text-muted mt-1">
+                  <h3 className="font-extrabold font-sora text-text-primary text-lg tracking-tight">No violations found</h3>
+                  <p className="text-sm text-text-secondary mt-1.5">
                     {violators.length === 0
                       ? 'No student has returned late so far. Great job!'
                       : 'There are no students matching your current filters.'}

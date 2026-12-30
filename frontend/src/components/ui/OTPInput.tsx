@@ -50,7 +50,7 @@ const OTPInput: React.FC<OTPInputProps> = ({ length = 6, value, onChange, disabl
   };
 
   return (
-    <div className="flex gap-3 justify-center">
+    <div className="flex gap-2.5 sm:gap-3 justify-center">
       {Array.from({ length }).map((_, i) => (
         <input
           key={i}
@@ -63,12 +63,13 @@ const OTPInput: React.FC<OTPInputProps> = ({ length = 6, value, onChange, disabl
           onKeyDown={(e) => handleKeyDown(i, e)}
           onPaste={handlePaste}
           disabled={disabled}
+          aria-label={`Digit ${i + 1}`}
           className={[
-            'w-12 h-14 text-center text-xl font-bold font-mono rounded-input border-2 outline-none transition-all duration-200',
-            'bg-bg-surface text-text-primary',
+            'w-11 h-14 sm:w-12 sm:h-16 text-center text-2xl font-extrabold font-sora rounded-2xl border-2 outline-none transition-all duration-200',
+            'bg-white/90 text-text-primary',
             value[i]
-              ? 'border-accent-primary bg-blue-50'
-              : 'border-border focus:border-accent-primary focus:shadow-[0_0_0_3px_rgba(47,111,237,0.12)]',
+              ? 'border-brand-500 bg-brand-50/70 shadow-[0_8px_20px_-10px_rgba(99,102,241,0.6)]'
+              : 'border-border focus:border-brand-500 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.14)]',
             disabled ? 'opacity-50 cursor-not-allowed' : '',
           ].join(' ')}
         />

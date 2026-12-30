@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { X, AlertTriangle, CheckCircle2, ShieldAlert, Flag, Loader } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { writeAuditLog } from '../../services/passService';
 import { useAuthStore } from '../../store/authStore';
@@ -51,41 +51,57 @@ const GuardInvalidPassPage: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 bg-red-600 flex flex-col items-center justify-center p-6 page-enter z-50">
-      <div className="flex flex-col items-center text-center max-w-sm w-full bg-red-700/50 p-8 rounded-[40px] border border-red-500 shadow-2xl backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 page-enter bg-gradient-to-br from-[#2A0A1A] via-[#5B0F24] to-[#B91C3C] overflow-hidden">
+      {/* Aurora glows */}
+      <div className="pointer-events-none absolute -top-24 -left-20 h-80 w-80 rounded-full bg-rose-500/40 blur-[90px]" />
+      <div className="pointer-events-none absolute -bottom-28 -right-16 h-96 w-96 rounded-full bg-orange-500/30 blur-[100px]" />
+      <div className="pointer-events-none absolute inset-0 grid-overlay opacity-40" />
 
-        <div className="w-24 h-24 bg-white text-red-600 rounded-full flex items-center justify-center mb-6 shadow-[0_0_40px_rgba(255,255,255,0.3)] animate-pulse">
-          <X size={64} strokeWidth={3} />
+      <div className="relative flex flex-col items-center text-center max-w-sm w-full rounded-[36px] bg-white/[0.07] p-8 border border-white/15 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+
+        <div className="relative mb-6">
+          <div className="absolute inset-0 rounded-[28px] bg-rose-400/50 blur-2xl animate-pulse" />
+          <div className="relative w-24 h-24 rounded-[28px] bg-gradient-to-br from-rose-400 via-red-500 to-rose-700 text-white flex items-center justify-center shadow-[0_20px_40px_-12px_rgba(244,63,94,0.9)] ring-1 ring-white/30">
+            <X size={56} strokeWidth={3} />
+          </div>
         </div>
 
-        <h1 className="text-4xl font-black font-sora text-white tracking-widest mb-4">{title}</h1>
+        <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.22em] text-rose-200/80 mb-2">
+          <ShieldAlert size={12} /> Gate verification failed
+        </p>
+        <h1 className="text-[30px] leading-tight font-extrabold font-sora text-white tracking-[0.04em] mb-5">{title}</h1>
 
-        <div className="bg-red-800/80 px-4 py-3 rounded-xl border border-red-500/50 mb-8 w-full">
-          <p className="text-white font-bold text-lg flex items-center justify-center gap-2">
-            <AlertTriangle size={20} className="text-amber-400" /> Pass Not Valid
+        <div className="w-full rounded-2xl bg-black/25 px-4 py-4 border border-white/10 mb-7">
+          <p className="text-white font-extrabold text-[15px] flex items-center justify-center gap-2">
+            <AlertTriangle size={18} className="text-amber-300" /> Pass Not Valid
           </p>
-          <p className="text-red-100 text-sm mt-1">{reason}</p>
-          {studentName && <p className="text-red-200 text-xs mt-1">Student: {studentName}</p>}
-          {passId && <p className="text-red-200/70 text-[11px] font-mono mt-1">Pass #{passId.slice(0, 12)}</p>}
+          <p className="text-rose-100/85 text-[13px] mt-1.5 leading-relaxed">{reason}</p>
+          {studentName && (
+            <p className="text-rose-100/70 text-[11.5px] font-semibold mt-2">Student: {studentName}</p>
+          )}
+          {passId && (
+            <p className="text-rose-200/60 text-[10.5px] font-mono mt-1.5 break-all">Pass #{passId.slice(0, 12)}</p>
+          )}
         </div>
 
-        <div className="w-full space-y-4">
+        <div className="w-full space-y-3">
           <button
             onClick={() => navigate('/guard/home')}
-            className="w-full h-16 bg-white text-red-600 font-black text-xl rounded-2xl hover:scale-[1.02] active:scale-[0.98] transition-transform shadow-lg"
+            className="w-full h-16 rounded-2xl bg-white text-rose-700 font-extrabold font-sora text-lg tracking-wide hover:scale-[1.02] active:scale-[0.98] transition-transform shadow-[0_18px_36px_-16px_rgba(255,255,255,0.6)]"
           >
             DISMISS
           </button>
           {reported ? (
-            <div className="w-full h-14 flex items-center justify-center gap-2 text-emerald-200 font-bold">
+            <div className="w-full h-14 flex items-center justify-center gap-2 text-emerald-200 font-extrabold text-[14px] rounded-2xl bg-emerald-400/10 border border-emerald-300/25">
               <CheckCircle2 size={18} /> Reported to Warden
             </div>
           ) : (
             <button
               onClick={handleReport}
               disabled={reporting}
-              className="w-full h-14 bg-transparent border-2 border-white/30 text-white font-bold text-lg rounded-2xl hover:bg-white/10 transition-colors disabled:opacity-50"
+              className="w-full h-14 rounded-2xl bg-white/[0.07] border border-white/20 text-white font-extrabold text-[14.5px] hover:bg-white/15 transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 backdrop-blur"
             >
+              {reporting ? <Loader size={17} className="animate-spin" /> : <Flag size={17} />}
               {reporting ? 'Reporting…' : 'Report to Warden'}
             </button>
           )}

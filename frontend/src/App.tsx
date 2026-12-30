@@ -54,7 +54,24 @@ const App: React.FC = () => {
 
   return (
     <>
-      <Toaster position="top-center" />
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          style: {
+            background: 'rgba(255,255,255,0.92)',
+            backdropFilter: 'blur(16px)',
+            border: '1px solid rgba(231,227,246,0.95)',
+            color: '#14112B',
+            borderRadius: '16px',
+            boxShadow: '0 24px 60px -20px rgba(76,29,149,0.35), 0 4px 14px rgba(20,17,43,0.06)',
+            fontWeight: 600,
+            fontSize: '13.5px',
+            padding: '12px 16px',
+          },
+          success: { iconTheme: { primary: '#10B981', secondary: '#fff' } },
+          error: { iconTheme: { primary: '#F43F5E', secondary: '#fff' } },
+        }}
+      />
       <Routes>
 
         {/* ── Public routes ── */}

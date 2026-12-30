@@ -1,11 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, AlertTriangle, RefreshCw, Users, ShieldOff } from 'lucide-react';
+import { Search, AlertTriangle, RefreshCw, Users, ShieldOff, GraduationCap, Building2, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { subscribeUsers, type UserRecord } from '../../services/userService';
 import { subscribeAllPasses, type GatePass } from '../../services/passService';
 
 type FilterType = 'all' | 'violations' | 'suspended';
+
+const AVATAR_GRADS = [
+  'from-sky-400 to-indigo-500',
+  'from-violet-500 to-fuchsia-500',
+  'from-amber-400 to-orange-500',
+  'from-emerald-400 to-teal-500',
+  'from-rose-400 to-pink-600',
+];
 
 const WardenStudentsPage: React.FC = () => {
   const { user } = useAuthStore();
@@ -83,24 +91,35 @@ const WardenStudentsPage: React.FC = () => {
   });
 
   const totalViolators = students.filter((s) => (statsByStudent.get(s.uid)?.late ?? 0) > 0).length;
+  const suspendedCount = students.filter((s) => s.suspended).length;
   const loading = isLoading || passesLoading;
 
   return (
     <div className="space-y-6 page-enter h-[calc(100vh-100px)] flex flex-col">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 flex-shrink-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 flex-shrink-0">
         <div>
-          <h1 className="text-2xl font-bold font-sora text-text-primary">Student Directory</h1>
-          <p className="text-text-muted mt-1 text-sm">
-            {hostelScope ? `${hostelScope} · ` : 'All hostels · '}
-            {students.length} student{students.length === 1 ? '' : 's'} · {totalViolators} with late returns
+          <div className="flex flex-wrap items-center gap-2 mb-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur border border-border/70 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-violet-700 shadow-sm">
+              <Sparkles size={11} className="text-fuchsia-500" /> Student Directory
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-text-muted">
+              <Building2 size={12} /> {hostelScope ?? 'All hostels'}
+            </span>
+          </div>
+          <h1 className="text-[28px] sm:text-[34px] font-extrabold font-sora text-text-primary tracking-[-0.03em] leading-tight">
+            Hostel <span className="text-gradient">Students</span>
+          </h1>
+          <p className="text-text-secondary mt-1.5 text-sm">
+            {students.length} student{students.length === 1 ? '' : 's'} · {totalViolators} with late returns · {suspendedCount} suspended
           </p>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-border shadow-sm flex flex-col flex-1 min-h-0">
+      <div className="relative overflow-hidden rounded-[26px] bg-white/85 backdrop-blur-xl border border-border/80 shadow-[0_20px_50px_-30px_rgba(76,29,149,0.4)] flex flex-col flex-1 min-h-0">
         {/* Header/Controls */}
-        <div className="p-4 border-b border-border flex flex-col sm:flex-row justify-between gap-4 flex-shrink-0 bg-gray-50/50">
-          <div className="flex gap-2 bg-bg-muted p-1 rounded-lg w-fit">
+        <div className="relative p-4 border-b border-border/70 flex flex-col sm:flex-row justify-between gap-4 flex-shrink-0">
+          <div className="absolute inset-x-6 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-brand-400/70 to-transparent" />
+          <div className="flex gap-1.5 p-1 rounded-2xl bg-bg-muted/70 w-fit max-w-full overflow-x-auto hide-scrollbar">
             {([
               { key: 'all', label: 'All' },
               { key: 'violations', label: `Late Returns (${totalViolators})` },
@@ -109,20 +128,24 @@ const WardenStudentsPage: React.FC = () => {
               <button
                 key={f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${filter === f.key ? 'bg-white text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}
+                className={`px-3.5 py-1.5 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap transition-all duration-200 ${
+                  filter === f.key
+                    ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-[0_8px_18px_-8px_rgba(99,102,241,0.8)]'
+                    : 'text-text-secondary hover:bg-white hover:text-text-primary'
+                }`}
               >
                 {f.label}
               </button>
             ))}
           </div>
           <div className="relative max-w-sm w-full">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
-              placeholder="Search by Name, USN, Room..."
+              placeholder="Search by name, USN, room..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-border rounded-input bg-white focus:border-accent-primary outline-none"
+              className="w-full h-10 pl-10 pr-4 text-sm font-medium border border-border/80 rounded-xl bg-white/85 focus:border-brand-400 focus:outline-none focus:shadow-[0_0_0_4px_rgba(99,102,241,0.12)] transition-all"
             />
           </div>
         </div>
@@ -130,23 +153,27 @@ const WardenStudentsPage: React.FC = () => {
         {/* Directory Table */}
         <div className="flex-1 overflow-auto">
           {loading ? (
-            <div className="flex items-center justify-center py-20 text-text-muted">
-              <RefreshCw className="animate-spin mr-2" size={20} /> Loading students…
+            <div className="p-5 space-y-3">
+              {[1, 2, 3, 4, 5].map(i => <div key={i} className="skeleton h-14 rounded-2xl" />)}
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
-              <AlertTriangle size={32} className="text-red-500" />
-              <p className="font-semibold text-text-primary">Could not load students</p>
+            <div className="flex flex-col items-center justify-center py-20 text-center gap-3 px-6">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-400 to-pink-600 text-white flex items-center justify-center shadow-[0_12px_24px_-10px_rgba(244,63,94,0.75)]">
+                <AlertTriangle size={24} />
+              </div>
+              <p className="font-extrabold font-sora text-text-primary">Could not load students</p>
               <p className="text-sm text-text-muted max-w-sm">{error}</p>
-              <button onClick={() => setReloadKey(k => k + 1)} className="btn btn-secondary text-sm gap-2">
+              <button onClick={() => setReloadKey(k => k + 1)} className="btn btn-secondary h-10 px-4 text-sm gap-2 mt-2">
                 <RefreshCw size={14} /> Retry
               </button>
             </div>
           ) : filteredStudents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center gap-2">
-              <Users size={32} className="text-text-muted/50" />
-              <p className="font-semibold text-text-primary">No students found</p>
-              <p className="text-sm text-text-muted">
+            <div className="flex flex-col items-center justify-center py-20 text-center gap-2 px-6">
+              <div className="w-14 h-14 rounded-2xl icon-orb">
+                <Users size={24} />
+              </div>
+              <p className="font-extrabold font-sora text-text-primary mt-2">No students found</p>
+              <p className="text-sm text-text-muted max-w-sm">
                 {students.length === 0
                   ? 'No students have signed in yet. Invite students from the admin panel.'
                   : 'Try a different search or filter.'}
@@ -154,44 +181,49 @@ const WardenStudentsPage: React.FC = () => {
             </div>
           ) : (
             <table className="data-table">
-              <thead className="sticky top-0 bg-bg-muted z-10">
+              <thead className="sticky top-0 bg-white/95 backdrop-blur z-10">
                 <tr>
-                  <th>Student</th>
-                  <th>Room</th>
-                  <th>Contact</th>
-                  <th>Parent Contact</th>
-                  <th className="text-center">Passes</th>
-                  <th className="text-center">Late Returns</th>
-                  <th>Status</th>
+                  <th className="!cursor-default">Student</th>
+                  <th className="!cursor-default">Room</th>
+                  <th className="!cursor-default">Contact</th>
+                  <th className="!cursor-default">Parent Contact</th>
+                  <th className="text-center !cursor-default">Passes</th>
+                  <th className="text-center !cursor-default">Late Returns</th>
+                  <th className="!cursor-default">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredStudents.map(student => {
+                {filteredStudents.map((student, idx) => {
                   const stats = statsByStudent.get(student.uid) ?? { total: 0, late: 0, returned: 0 };
+                  const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
                   return (
-                    <tr key={student.uid} className="hover:bg-bg-muted transition-colors">
+                    <tr key={student.uid} className="group">
                       <td>
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-blue-500/20">
-                            {(student.name || 'S')[0].toUpperCase()}
+                          <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${grad} text-white flex items-center justify-center font-extrabold text-[11px] shadow-[0_8px_16px_-8px_rgba(99,102,241,0.7)] flex-shrink-0`}>
+                            {(student.name || 'S').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
-                          <div>
-                            <div className="font-semibold text-text-primary">{student.name || 'Unnamed student'}</div>
-                            <div className="text-xs text-text-muted font-mono">{student.usn || '—'}</div>
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-text-primary text-[13.5px] truncate">{student.name || 'Unnamed student'}</div>
+                            <div className="text-[11px] text-text-muted font-mono">{student.usn || '—'}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="text-sm font-medium">{student.room || '—'}</td>
-                      <td className="text-sm font-mono text-text-secondary">{student.phone || '—'}</td>
-                      <td className="text-sm font-mono text-text-secondary">
+                      <td>
+                        <span className="inline-flex items-center gap-1 text-[12.5px] font-bold text-text-primary bg-bg-muted/70 px-2.5 py-1 rounded-lg">
+                          {student.room || '—'}
+                        </span>
+                      </td>
+                      <td className="text-[12.5px] font-mono text-text-secondary">{student.phone || '—'}</td>
+                      <td className="text-[12.5px] font-mono text-text-secondary">
                         {student.parentPhone || student.parentEmail || '—'}
                       </td>
                       <td className="text-center">
-                        <span className="font-bold text-text-primary bg-bg-base px-2 py-1 rounded border border-border">{stats.total}</span>
+                        <span className="font-extrabold text-text-primary bg-bg-muted/70 px-2.5 py-1 rounded-lg border border-border/70 tabular-nums">{stats.total}</span>
                       </td>
                       <td className="text-center">
                         {stats.late > 0 ? (
-                          <span className="inline-flex items-center gap-1 font-bold bg-red-50 text-red-600 px-2 py-1 rounded border border-red-200">
+                          <span className="inline-flex items-center gap-1 font-extrabold bg-rose-50 text-rose-600 px-2.5 py-1 rounded-lg border border-rose-200/80 text-[12px]">
                             <AlertTriangle size={12} /> {stats.late}
                           </span>
                         ) : (
@@ -200,16 +232,16 @@ const WardenStudentsPage: React.FC = () => {
                       </td>
                       <td>
                         {student.suspended ? (
-                          <span className="inline-flex items-center gap-1 bg-red-50 text-red-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded border border-red-200">
+                          <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-rose-200/80">
                             <ShieldOff size={11} /> Suspended
                           </span>
                         ) : !student.profileComplete ? (
-                          <span className="bg-amber-50 text-amber-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded border border-amber-200">
-                            Profile Incomplete
+                          <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-amber-200/80">
+                            <GraduationCap size={11} /> Profile Incomplete
                           </span>
                         ) : (
-                          <span className="bg-emerald-50 text-emerald-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded border border-emerald-200">
-                            Active
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-emerald-200/80">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active
                           </span>
                         )}
                       </td>

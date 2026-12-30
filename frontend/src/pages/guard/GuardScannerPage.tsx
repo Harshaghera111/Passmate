@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { X, Zap, ScanLine, ArrowRight, Hash, CameraOff, AlertTriangle, Loader } from 'lucide-react';
+import { X, Zap, ScanLine, ArrowRight, Hash, CameraOff, AlertTriangle, Loader, Sparkles } from 'lucide-react';
 import { getPass } from '../../services/passService';
 import { parsePassQrPayload } from '../../utils/passUtils';
 import { useAuthStore } from '../../store/authStore';
@@ -9,9 +9,9 @@ import { useAuthStore } from '../../store/authStore';
 // Seeded demo passes the guard can open directly (no camera / QR needed).
 const DEMO_SCAN_PASSES = [
   { id: 'demo-pass-approved', label: 'Aarav · Ready to exit', dot: 'bg-emerald-400' },
-  { id: 'demo-pass-active',   label: 'Priya · Out (mark entry)', dot: 'bg-blue-400' },
+  { id: 'demo-pass-active',   label: 'Priya · Out (mark entry)', dot: 'bg-sky-400' },
   { id: 'demo-pass-late',     label: 'Aarav · Overdue return', dot: 'bg-amber-400' },
-  { id: 'demo-pass-pending',  label: 'Harsh · Not approved', dot: 'bg-red-400' },
+  { id: 'demo-pass-pending',  label: 'Harsh · Not approved', dot: 'bg-rose-400' },
 ];
 
 type CameraState = 'starting' | 'scanning' | 'no-camera' | 'unsupported' | 'denied';
@@ -212,27 +212,32 @@ const GuardScannerPage: React.FC = () => {
   const hasLiveScan = cameraState === 'scanning';
 
   return (
-    <div className="fixed inset-0 bg-black z-50 flex flex-col page-enter">
+    <div className="fixed inset-0 bg-[#0B0918] z-50 flex flex-col page-enter overflow-hidden">
+      {/* Aurora backdrop */}
+      <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-indigo-600/30 blur-[100px]" />
+      <div className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-fuchsia-600/25 blur-[100px]" />
 
       {/* ── Top Bar ── */}
       <div className="flex justify-between items-center p-6 text-white pt-10 relative z-20">
         <button
           onClick={() => navigate('/guard/home')}
-          className="w-12 h-12 bg-black/50 rounded-full flex items-center justify-center backdrop-blur-md"
+          className="w-12 h-12 bg-white/10 border border-white/15 rounded-2xl flex items-center justify-center backdrop-blur-md hover:bg-white/20 transition-colors"
           aria-label="Close scanner"
         >
-          <X size={24} />
+          <X size={22} />
         </button>
 
-        <span className="text-white font-bold text-sm tracking-widest uppercase opacity-70">Scanner</span>
+        <span className="inline-flex items-center gap-2 text-white font-extrabold text-[12px] tracking-[0.2em] uppercase bg-white/[0.07] border border-white/10 px-4 py-2 rounded-full backdrop-blur-md">
+          <ScanLine size={14} className="text-emerald-400" /> Scanner
+        </span>
 
         <button
           onClick={toggleTorch}
           disabled={!torchSupported || !hasLiveScan}
-          className={`w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md transition-colors disabled:opacity-40 ${torchOn ? 'bg-amber-400 text-black' : 'bg-black/50 text-white'}`}
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center backdrop-blur-md border transition-colors disabled:opacity-40 ${torchOn ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/10 border-white/15 text-white hover:bg-white/20'}`}
           aria-label="Toggle torch"
         >
-          <Zap size={24} className={torchOn ? 'fill-current' : ''} />
+          <Zap size={22} className={torchOn ? 'fill-current' : ''} />
         </button>
       </div>
 
@@ -240,8 +245,8 @@ const GuardScannerPage: React.FC = () => {
       <div className="flex-1 flex flex-col items-center justify-center -mt-10 relative overflow-hidden">
         {cameraState === 'starting' && (
           <div className="flex flex-col items-center gap-3 text-white/70">
-            <Loader size={32} className="animate-spin" />
-            <p className="text-sm">Starting camera…</p>
+            <Loader size={32} className="animate-spin text-indigo-300" />
+            <p className="text-sm font-semibold">Starting camera…</p>
           </div>
         )}
 
@@ -260,11 +265,11 @@ const GuardScannerPage: React.FC = () => {
             {/* Dark vignette around the scan region */}
             <div className="absolute inset-0 bg-black/50" />
             <div className="relative w-[260px] h-[260px]">
-              <div className="absolute inset-0 rounded-2xl border-2 border-emerald-400/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
-                <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-emerald-400 rounded-tl-xl" />
-                <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-emerald-400 rounded-tr-xl" />
-                <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-emerald-400 rounded-bl-xl" />
-                <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-emerald-400 rounded-br-xl" />
+              <div className="absolute inset-0 rounded-[28px] border-2 border-emerald-400/60 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
+                <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-emerald-400 rounded-tl-2xl" />
+                <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-emerald-400 rounded-tr-2xl" />
+                <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-emerald-400 rounded-bl-2xl" />
+                <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-emerald-400 rounded-br-2xl" />
                 <div
                   className="absolute top-0 left-0 w-full h-[2px] bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.5)]"
                   style={{ animation: 'scan 2.5s linear infinite' }}
@@ -276,20 +281,20 @@ const GuardScannerPage: React.FC = () => {
 
         {!hasLiveScan && cameraState !== 'starting' && (
           <div className="flex flex-col items-center text-center max-w-xs px-6 relative z-10">
-            <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center mb-4">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.07] border border-white/15 flex items-center justify-center mb-4 backdrop-blur">
               {cameraState === 'unsupported'
                 ? <AlertTriangle size={30} className="text-amber-400" />
-                : <CameraOff size={30} className="text-red-400" />}
+                : <CameraOff size={30} className="text-rose-400" />}
             </div>
-            <h2 className="text-white font-bold font-sora text-lg mb-2">Camera scanning unavailable</h2>
-            <p className="text-white/70 text-sm leading-relaxed">{cameraError}</p>
+            <h2 className="text-white font-extrabold font-sora text-lg mb-2 tracking-tight">Camera scanning unavailable</h2>
+            <p className="text-white/65 text-[13px] leading-relaxed">{cameraError}</p>
           </div>
         )}
 
         {hasLiveScan && (
           <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center pointer-events-none">
-            <div className="flex items-center gap-2 text-white/80 text-sm bg-black/50 px-4 py-2 rounded-full backdrop-blur-sm">
-              <ScanLine size={16} className="animate-pulse text-emerald-400" />
+            <div className="flex items-center gap-2 text-white/85 text-[12.5px] font-semibold bg-black/55 border border-white/10 px-4 py-2 rounded-full backdrop-blur-md">
+              <ScanLine size={15} className="animate-pulse text-emerald-400" />
               Point camera at the student's gate pass QR code
             </div>
           </div>
@@ -297,49 +302,55 @@ const GuardScannerPage: React.FC = () => {
       </div>
 
       {/* ── Manual Pass ID Input ── */}
-      <div className="bg-black/90 backdrop-blur-md border-t border-white/10 px-6 py-6 relative z-20">
-        <p className="text-white/50 text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5">
-          <Hash size={12} /> Enter Pass ID Manually
-        </p>
-        <form onSubmit={handleManualSearch} className="flex gap-2">
-          <input
-            type="text"
-            placeholder="Paste pass ID or pass link..."
-            value={manualId}
-            onChange={e => setManualId(e.target.value)}
-            className="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 text-sm font-mono focus:outline-none focus:border-emerald-400 focus:bg-white/15 transition-all"
-          />
-          <button
-            type="submit"
-            disabled={!manualId.trim() || searching}
-            className="w-12 h-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-400 transition-colors"
-          >
-            {searching
-              ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              : <ArrowRight size={20} />
-            }
-          </button>
-        </form>
+      <div className="relative z-20 px-4 sm:px-6 pb-6 pt-5 bg-[#0B0918]/85 backdrop-blur-xl border-t border-white/10">
+        <div className="max-w-lg mx-auto">
+          <div className="rounded-[26px] bg-white/[0.06] border border-white/10 p-4 backdrop-blur-xl shadow-[0_-20px_50px_-30px_rgba(99,102,241,0.6)]">
+            <p className="text-white/55 text-[10.5px] font-extrabold uppercase tracking-[0.16em] mb-3 flex items-center gap-1.5">
+              <Hash size={12} className="text-indigo-300" /> Enter Pass ID Manually
+            </p>
+            <form onSubmit={handleManualSearch} className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Paste pass ID or pass link..."
+                value={manualId}
+                onChange={e => setManualId(e.target.value)}
+                className="flex-1 min-w-0 bg-white/[0.07] border border-white/15 rounded-xl px-4 h-12 text-white placeholder-white/30 text-[13px] font-mono focus:outline-none focus:border-emerald-400 focus:bg-white/10 focus:shadow-[0_0_0_4px_rgba(52,211,153,0.12)] transition-all"
+              />
+              <button
+                type="submit"
+                disabled={!manualId.trim() || searching}
+                className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all shadow-[0_12px_24px_-10px_rgba(16,185,129,0.8)]"
+              >
+                {searching
+                  ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  : <ArrowRight size={20} />
+                }
+              </button>
+            </form>
 
-        {/* Demo passes — quick-tap shortcuts so the guard POV works without a camera */}
-        {isDemoUser && (
-          <div className="mt-4">
-            <p className="text-white/50 text-xs font-bold uppercase tracking-wider mb-2">Demo Passes — Tap To Verify</p>
-            <div className="flex flex-wrap gap-2">
-              {DEMO_SCAN_PASSES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(`/guard/verify/${item.id}`)}
-                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white/90 hover:bg-white/20 active:scale-95 transition-all"
-                >
-                  <span className={`w-2 h-2 rounded-full ${item.dot}`} />
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {/* Demo passes — quick-tap shortcuts so the guard POV works without a camera */}
+            {isDemoUser && (
+              <div className="mt-4 pt-4 border-t border-white/10">
+                <p className="text-white/55 text-[10.5px] font-extrabold uppercase tracking-[0.16em] mb-2.5 flex items-center gap-1.5">
+                  <Sparkles size={12} className="text-amber-300" /> Demo passes — tap to verify
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {DEMO_SCAN_PASSES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(`/guard/verify/${item.id}`)}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.07] border border-white/15 text-[11.5px] font-bold text-white/90 hover:bg-white/15 hover:border-white/25 active:scale-95 transition-all"
+                    >
+                      <span className={`w-2 h-2 rounded-full ${item.dot} shadow-[0_0_8px_currentColor]`} />
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
     </div>
